@@ -223,19 +223,19 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   text-decoration-skip-ink:auto;
 }
 #prizma-navrh .pv-spectrum {
-  --ray-a:#ffde28; --ray-b:#71ebbc; --ray-c:#79cfff; --ray-d:#eba7fb; --ray-e:#ff9c6f;
-  background-image:linear-gradient(90deg,var(--ray-a) 0%,var(--ray-b) 10%,var(--ray-c) 20%,var(--ray-d) 30%,var(--ray-e) 40%,var(--ray-a) 50%,var(--ray-b) 60%,var(--ray-c) 70%,var(--ray-d) 80%,var(--ray-e) 90%,var(--ray-a) 100%);
+  --ray-a:#ff5d83; --ray-b:#ffc326; --ray-c:#38ed69; --ray-d:#32daff; --ray-e:#ae79ff; --ray-f:#ff76e0;
+  background-image:repeating-linear-gradient(90deg,var(--ray-a) 0%,var(--ray-b) 8.33%,var(--ray-c) 16.67%,var(--ray-d) 25%,var(--ray-e) 33.33%,var(--ray-f) 41.67%,var(--ray-a) 50%);
   background-size:200% 100%; background-position:100% 50%;
 }
 #prizma-navrh[data-theme="light"] .pv-spectrum {
-  --ray-a:#795500; --ray-b:#007448; --ray-c:#135c9f; --ray-d:#8741a2; --ray-e:#a8441c;
+  --ray-a:#ac2549; --ray-b:#795500; --ray-c:#007448; --ray-d:#135c9f; --ray-e:#6240ab; --ray-f:#a62b84;
 }
 @supports (background-clip:text) {
   #prizma-navrh .pv-slide em.pv-spectrum {
     background-clip:text; color:transparent;
   }
   #prizma-navrh .pv-slide[data-position="current"] .pv-spectrum {
-    animation:prizma-spectrum-right 8s linear infinite;
+    animation:prizma-spectrum-right 3.2s linear infinite;
   }
 }
 @keyframes prizma-spectrum-right {
