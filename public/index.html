@@ -91,7 +91,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-preview span { margin-right:6px; font-size:12px; }
 #prizma-navrh .pv-preview button { padding:5px 10px; border-radius:999px; min-height:32px; font-size:12px; }
 #prizma-navrh .pv-preview [aria-pressed=true] { background:var(--lift); border-color:var(--line-strong); }
-#prizma-navrh .pv-window { border:1px solid var(--line); border-radius:20px; background:var(--bg); overflow:hidden; box-shadow:var(--shadow); }
+#prizma-navrh .pv-window { border:1px solid var(--line); border-radius:20px; background:var(--bg); overflow:clip; box-shadow:var(--shadow); }
 #prizma-navrh .pv-top {
   display:flex; gap:10px; align-items:center; justify-content:space-between; padding:12px 20px;
   background:var(--surface); border-bottom:1px solid var(--line);
@@ -169,38 +169,40 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .topic-card-copy strong { font-family:var(--display); font-size:14px; overflow-wrap:anywhere; line-height:1.3; }
 #prizma-navrh .topic-card-copy small { color:var(--dim); font-size:12px; }
 #prizma-navrh .topic-card-copy small b { color:var(--edge); }
-#prizma-navrh .pv-workspace { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(208px,1fr); align-items:start; gap:13px; }
-#prizma-navrh .pv-conversation { display:flex; flex-direction:column; min-height:402px; }
-#prizma-navrh .pv-thread {
-  display:grid; gap:13px; align-content:start; flex:1; padding:12px 0 3px; border-top:1px solid var(--line); overflow-wrap:anywhere;
+#prizma-navrh .pv-main[data-state="conversation"] { padding:0; gap:0; grid-template-rows:auto 1fr; align-content:stretch; }
+#prizma-navrh .pv-topic-header {
+  display:flex; align-items:center; gap:12px; padding:12px clamp(13px,3vw,26px);
+  border-bottom:1px solid var(--line); background:var(--bg);
 }
-#prizma-navrh .pv-message-own { justify-self:end; max-width:90%; background:var(--lift); border:1px solid var(--line); border-radius:13px 13px 4px 13px; padding:9px 12px; }
-#prizma-navrh .pv-message-reply { max-width:50ch; padding:2px 3px; }
-#prizma-navrh .pv-starters { display:flex; flex-wrap:wrap; gap:7px; }
-#prizma-navrh .pv-starters button { font-size:12px; border-radius:999px; background:var(--well); border-color:var(--line-strong); }
+#prizma-navrh .pv-topic-header h1 { font-size:clamp(17px,2.4vw,23px); letter-spacing:-.035em; overflow-wrap:anywhere; }
+#prizma-navrh .pv-topic-header button { padding:5px 9px; font-size:12px; min-height:34px; white-space:nowrap; }
+#prizma-navrh .pv-conversation {
+  width:min(100%,760px); margin-inline:auto; display:flex; flex-direction:column; min-width:0;
+  min-height:max(300px,min(680px,calc(100svh - 180px))); padding-inline:clamp(14px,4vw,34px);
+}
+#prizma-navrh .pv-thread {
+  display:grid; gap:19px; align-content:start; flex:1; padding:clamp(21px,5vw,47px) 2px 24px;
+  font-size:15px; line-height:1.68; overflow-wrap:anywhere;
+}
+#prizma-navrh .pv-message-own { justify-self:end; max-width:min(86%,55ch); background:var(--lift); border-radius:19px 19px 5px 19px; padding:9px 14px; white-space:pre-wrap; }
+#prizma-navrh .pv-message-reply { max-width:66ch; white-space:pre-wrap; }
+#prizma-navrh .pv-note { padding-left:13px; border-left:2px solid var(--line-strong); display:grid; gap:5px; }
+#prizma-navrh .pv-note strong { font-family:var(--display); font-size:16px; }
+#prizma-navrh .pv-note time { font-size:12px; color:var(--dim); }
+#prizma-navrh .pv-compose-dock { position:sticky; bottom:0; padding:10px 0 13px; background:linear-gradient(transparent,var(--bg) 15%); }
 #prizma-navrh .pv-composer {
-  display:flex; flex-wrap:wrap; gap:6px; border:1px solid var(--line-strong); background:var(--well); border-radius:14px; padding:8px; margin-top:6px;
+  display:flex; flex-wrap:wrap; gap:5px; border:1px solid var(--line-strong); background:var(--surface); border-radius:20px; padding:8px 10px;
 }
 #prizma-navrh .pv-composer:focus-within { border-color:var(--edge); }
-#prizma-navrh .pv-composer input { flex:1 0 100%; min-width:0; border:0; background:transparent; padding:7px; font-size:16px; }
-#prizma-navrh .pv-composer input:focus-visible { outline:0; }
-#prizma-navrh .pv-composer input::placeholder { color:var(--dim); }
+#prizma-navrh .pv-composer textarea {
+  flex:1 0 100%; min-width:0; border:0; background:transparent; padding:5px 7px; color:var(--fg);
+  font:inherit; font-size:16px; line-height:1.45; resize:none; field-sizing:content; max-height:130px;
+}
+#prizma-navrh .pv-composer textarea:focus-visible { outline:0; }
+#prizma-navrh .pv-composer textarea::placeholder { color:var(--dim); }
 #prizma-navrh .pv-composer button { display:flex; align-items:center; gap:6px; min-height:34px; }
-#prizma-navrh .pv-composer button[type=submit] { margin-left:auto; border-radius:999px; padding:6px 12px; }
-#prizma-navrh .pv-history { align-content:start; min-width:0; }
-#prizma-navrh .pv-history-controls { display:flex; flex-wrap:wrap; gap:3px; background:var(--well); border:1px solid var(--line); border-radius:11px; padding:3px; }
-#prizma-navrh .pv-history-controls button { padding:5px 8px; font-size:12px; min-height:30px; background:transparent; border-color:transparent; color:var(--dim); flex:1 1 auto; }
-#prizma-navrh .pv-history-controls [aria-pressed=true] { border-color:var(--line-strong); background:var(--lift); color:var(--fg); font-weight:800; }
-#prizma-navrh .pv-entries { display:grid; gap:0; }
-#prizma-navrh .pv-entry { display:grid; gap:4px; border-top:1px solid var(--line); padding:9px 0; overflow-wrap:anywhere; font-size:13px; }
-#prizma-navrh .pv-entry:first-child { border-top:0; padding-top:0; }
-#prizma-navrh .pv-entry:last-child { padding-bottom:0; }
-#prizma-navrh .pv-entry button { text-align:left; border:0; padding:0 2px; min-height:25px; font-weight:800; }
-#prizma-navrh .pv-entry p { color:var(--dim); }
-#prizma-navrh .pv-entry small { color:var(--dim); }
-#prizma-navrh .pv-entry time { color:var(--dim); font-size:12px; }
-#prizma-navrh .pv-score { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
-#prizma-navrh .pv-score strong { font-variant-numeric:tabular-nums; background:var(--lift); border-radius:20px; padding:2px 7px; }
+#prizma-navrh .pv-composer button[data-action="photo"] { background:transparent; border-color:transparent; color:var(--dim); font-size:12px; padding:5px 7px; }
+#prizma-navrh .pv-composer button[type=submit] { margin-left:auto; border-radius:999px; padding:5px 11px; font-size:13px; }
 #prizma-navrh .pv-detail { color:var(--dim); }
 #prizma-navrh .pv-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 #prizma-navrh .pv-primary { background:var(--accent); border-color:transparent; color:var(--on); font-weight:800; }
@@ -288,9 +290,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-access h1 { font-size:clamp(28px,4.1vw,37px); }
 #prizma-navrh .pv-access .pv-actions { margin-top:15px; }
 @media(max-width:810px) {
-  #prizma-navrh .pv-workspace { grid-template-columns:1fr; }
   #prizma-navrh .topic-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #prizma-navrh .pv-conversation { min-height:310px; }
 }
 @media(max-width:375px) {
   #prizma-navrh .topic-grid { grid-template-columns:1fr; }
@@ -298,6 +298,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 @media(max-width:625px) {
   #prizma-navrh .pv-layout { grid-template-columns:1fr; min-height:auto; }
   #prizma-navrh .pv-side { border-right:0; border-bottom:1px solid var(--line); padding:10px; }
+  #prizma-navrh .pv-layout:has(.pv-main[data-state="conversation"]) .pv-side { display:none; }
   #prizma-navrh .pv-nav { display:flex; flex-wrap:wrap; margin-bottom:5px; }
   #prizma-navrh .pv-side-heading { margin:4px 2px; }
   #prizma-navrh .pv-slide { grid-template-columns:1fr; align-content:start; min-height:0; }
@@ -308,7 +309,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   #prizma-navrh .pv-preview { padding-right:40px; }
 }
 @media(pointer:coarse) {
-  #prizma-navrh button, #prizma-navrh .pv-nav button, #prizma-navrh .pv-history-controls button, #prizma-navrh .pv-entry button,
+  #prizma-navrh button, #prizma-navrh .pv-nav button, #prizma-navrh .pv-topic-header button, #prizma-navrh .pv-composer button,
   #prizma-navrh .pv-pips button, #prizma-navrh .pv-square { min-height:44px; }
   #prizma-navrh .pv-square { min-width:44px; }
 }
@@ -405,8 +406,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       };
     });
   });
-  let mode = "learn", subject = 0, selectedTopic = -1, history = "notes";
-  let subjectChat = false;
+  let mode = "learn", subject = 0, selectedTopic = -1;
+  let subjectChat = false, topicListScroll = 0;
   let slide = 0, access = 0, test = "idle", format = "Ano/Ne";
   let feedback = "";
   const conversations = new Map();
@@ -420,9 +421,6 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   const panel = (title, body) => '<section class="pv-panel"><h2>' + title + '</h2>' + body + '</section>';
   const button = (action, label, primary = false) => '<button type="button" data-action="' + action + '"' + (primary ? ' class="pv-primary"' : '') + '>' + label + '</button>';
   const actions = (...buttons) => '<div class="pv-actions">' + buttons.join("") + '</div>';
-  function topicButton(index, label) {
-    return '<button type="button" data-topic="' + index + '" aria-pressed="' + (selectedTopic === index) + '">' + label + '</button>';
-  }
   function renderTopicGrid() {
     const cards = practiceTopics[subject].map((topic, index) =>
       '<button class="topic-card" type="button" data-topic="' + index + '"><div class="topic-image">' +
@@ -431,39 +429,20 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     return '<div class="topic-toolbar"><h2>Probraná témata</h2>' + button("subject-chat", "Otevřít chat předmětu") +
       '</div><div class="topic-grid">' + cards + '</div>';
   }
-  function renderHistory() {
+  function renderConversation(title) {
     const topic = currentTopic();
-    const items = topic ? [topic] : practiceTopics[subject];
-    const controls = [["notes", "Zápisy"], ["results", "Testy a výsledky"]].map(([key, label]) =>
-      '<button data-history="' + key + '" aria-pressed="' + (history === key) + '">' + label + '</button>').join("");
-    const entries = items.map(item => {
-      if (history === "notes") {
-        const index = practiceTopics[subject].indexOf(item);
-        const heading = topic ? '<strong>' + item.term + '</strong>' : topicButton(index, item.title);
-        return '<article class="pv-entry">' + heading + '<p>' + item.detail + '</p><time>' + item.notes + '</time></article>';
-      }
-      const attempts = topic ? item.attempts : item.attempts.slice(0, 1);
-      return '<article class="pv-entry"><strong>' + item.title + '</strong>' + attempts.map(({score, date}) =>
-        '<div class="pv-score"><small>' + date + '</small><strong>' + score + ' %</strong></div>').join("") + '</article>';
-    }).join("");
-    return '<aside class="pv-panel pv-history" aria-label="Předchozí studium"><div class="pv-panel-title">' + iconTile("notebook-pen") +
-      '<h2>Předchozí studium</h2></div><div class="pv-history-controls">' +
-      controls + '</div><div class="pv-entries" aria-live="polite">' + entries + '</div></aside>';
-  }
-  function renderConversation() {
-    const topic = currentTopic();
-    const initial = topic ? "Můžeme navázat na téma „" + topic.title + "“. Co si chceš vysvětlit nebo zopakovat?"
-      : "Na čem dnes pracuješ? Napiš otázku, přilož zadání nebo otevři některé z probraných témat.";
+    const initial = topic ? '<article class="pv-message-reply pv-note"><strong>' + htmlText(topic.term) +
+      '</strong><p>' + htmlText(topic.detail) + '</p><time>' + htmlText(topic.notes) + '</time></article>'
+      : '<p class="pv-message-reply">Na čem dnes pracuješ?</p>';
     const messages = conversations.get(threadKey()) || [];
-    const starter = topic ? '<button type="button" data-mode="practice">Procvičit téma</button>'
-      : topicButton(0, "Pokračovat · " + practiceTopics[subject][0].title);
-    return '<section class="pv-panel pv-conversation" aria-label="Studijní chat"><div class="pv-panel-title">' + iconTile("messages-square") +
-      '<h2>Chat</h2></div><div class="pv-thread" role="log"><p class="pv-message-reply">' + initial + '</p>' +
-      (messages.length ? "" : '<div class="pv-starters">' + starter + button("starter","Vysvětlit příklad") + '</div>') +
+    return '<header class="pv-topic-header">' + button("back-topics","‹ Zpět na témata") +
+      '<h1>' + htmlText(title) + '</h1></header><section class="pv-conversation" aria-label="Konverzace">' +
+      '<div class="pv-thread" id="pv-thread" role="log">' + initial +
       messages.map(({question, answer}) => '<p class="pv-message-own">' + htmlText(question) + '</p><p class="pv-message-reply">' + htmlText(answer) + '</p>').join("") +
-      '</div><form class="pv-composer" id="pv-composer"><input id="pv-draft" type="text" aria-label="Napiš otázku" placeholder="Napiš otázku…" maxlength="300" autocomplete="off" value="' +
-      htmlText(drafts.get(threadKey()) || "") + '">' + button("photo",icon("paperclip") + "Přiložit fotku") +
-      '<button type="submit" class="pv-primary">Odeslat' + icon("arrow-up") + '</button></form></section>';
+      '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
+      '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600">' +
+      htmlText(drafts.get(threadKey()) || "") + '</textarea>' + button("photo", icon("paperclip") + "Přiložit fotku") +
+      '<button type="submit" class="pv-primary">Odeslat' + icon("arrow-up") + '</button></form></div></section>';
   }
   function renderStudy() {
     const [name, accent, ink] = subjects[subject];
@@ -476,17 +455,18 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     root.querySelectorAll("[data-mode]").forEach(node => node.setAttribute("aria-pressed", String(node.dataset.mode === mode)));
     const modes = {learn:"Učení",practice:"Procvičování",test:"Testování",profile:"Profil & XP"};
     const title = mode === "learn" ? currentTopic()?.title || name : modes[mode];
-    const breadcrumb = mode === "learn" ? "Učení" + (currentTopic() ? " · " + name : "") : name;
+    const conversationOpen = mode === "learn" && Boolean(currentTopic() || subjectChat);
+    const main = byId("main");
+    main.dataset.state = conversationOpen ? "conversation" : mode;
+    if (conversationOpen) {
+      main.innerHTML = renderConversation(title);
+      refreshIcons();
+      return;
+    }
+    const breadcrumb = mode === "learn" ? "Učení" : name;
     let markup = '<div><p class="pv-kicker">' + breadcrumb + '</p><div class="pv-heading">' +
       (mode === "learn" ? '<span aria-hidden="true" class="pv-dot" style="--dot:' + accent + '"></span>' : '') + '<h1>' + title + '</h1></div></div>';
-    if (mode === "learn") {
-      if (currentTopic() || subjectChat) {
-        markup += actions(button("back-topics","Zpět na témata")) +
-          '<div class="pv-workspace">' + renderConversation() + renderHistory() + '</div>';
-      } else {
-        markup += renderTopicGrid();
-      }
-    }
+    if (mode === "learn") markup += renderTopicGrid();
     if (mode === "practice") markup += panel("Kartička · " + topic, '<p>Vysvětli pojem <strong>' + term + '</strong> vlastními slovy.</p>' +
       actions(button("hint","Nápověda"),button("flip","Otočit kartičku",true)) + (feedback ? '<p class="pv-chat">' + feedback + '</p>' : ''));
     if (mode === "test") {
@@ -497,20 +477,34 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
         '<option' + (option === format ? ' selected' : '') + '>' + option + '</option>').join("") + '</select></label>' + actions(button("save","Použít typ",true)));
       if (test === "running") markup += panel("Probíhá test · " + topic, '<p>Formát otázek <strong>' + format + '</strong></p><p class="pv-detail">Ukázkový stav časovače 06:00</p>' +
         actions(button("result","Zobrazit ukázkový výsledek",true)));
-      if (test === "result") markup += panel("Ukázkový výsledek · " + topic, '<p><strong>75 %</strong> · 6 z 8 odpovědí</p><p class="pv-detail">Výsledek je v přehledu „Testy a výsledky“.</p>' +
+      if (test === "result") markup += panel("Ukázkový výsledek · " + topic, '<p><strong>75 %</strong> · 6 z 8 odpovědí</p><p class="pv-detail">Na poslední výsledky se můžeš zeptat v konverzaci.</p>' +
         actions(button("suggest","Sestavit další návrh")));
     }
     if (mode === "profile") markup += panel("Žák 9.A", '<p>Úroveň 3 · 260 XP</p><p class="pv-detail">Denní série 5 dní · odznak První test</p>');
-    byId("main").innerHTML = markup;
+    main.innerHTML = markup;
     refreshIcons();
   }
-  function addMessage(question, answer) {
+  function addMessage(question, answer, clearDraft = true) {
     const key = threadKey();
     const messages = conversations.get(key) || [];
     conversations.set(key, [...messages, {question, answer}]);
-    drafts.delete(key);
+    if (clearDraft) drafts.delete(key);
     renderStudy();
-    byId("draft").focus();
+    byId("draft").focus({preventScroll:true});
+    byId("thread").lastElementChild?.scrollIntoView({block:"nearest"});
+  }
+  function previewAnswer(question) {
+    const topic = currentTopic();
+    const text = question.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    if (/vysled|skore|jak se mi vedlo|historie test/.test(text)) {
+      const attempts = topic ? topic.attempts : practiceTopics[subject].slice(0, 3).map(item => ({...item.attempts[0], title:item.title}));
+      return "Poslední ukázkové výsledky\n" + attempts.map(({score, date, title}) =>
+        (title ? title + " · " : "") + date + " · " + score + " %").join("\n");
+    }
+    if (!topic) return "Pro dotaz k probranému učivu napiš název tématu nebo otevři jeho kartu.";
+    if (/zapis|poznamk|shrnut|shrn/.test(text)) return topic.term + "\n" + topic.detail;
+    if (/procvic|zopaku|otazku/.test(text)) return "Zkus vlastními slovy vysvětlit pojem „" + topic.term + "“. Co je na něm podstatné?";
+    return topic.detail;
   }
   function show(view) {
     ["study","intro","access"].forEach(name => { byId(name).hidden = name !== view; });
@@ -560,12 +554,14 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     event.preventDefault();
     const question = byId("draft").value.trim();
     if (!question) return;
-    const topic = currentTopic();
-    const answer = topic ? topic.detail + " Chceš to projít na příkladu?"
-      : "Otevři probrané téma a navážeme na jeho zápisy. Pokud řešíš něco nového, napiš název učiva a přidej konkrétní zadání.";
-    addMessage(question, answer);
+    addMessage(question, previewAnswer(question));
   });
   root.addEventListener("keydown", event => {
+    if (event.target.id === "pv-draft" && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      byId("composer").requestSubmit();
+      return;
+    }
     if (byId("intro").hidden || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
@@ -595,33 +591,26 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       return;
     }
     const selection = target.dataset;
-    if (!action && !selection.mode && selection.subject === undefined && selection.topic === undefined && !selection.history) return;
+    if (!action && !selection.mode && selection.subject === undefined && selection.topic === undefined) return;
     if (selection.mode) { mode = selection.mode; feedback = ""; }
     if (selection.subject !== undefined) {
       subject = Number(selection.subject);
       selectedTopic = -1;
       subjectChat = false;
       mode = "learn";
-      history = "notes";
       feedback = "";
       test = "idle";
     }
     if (selection.topic !== undefined) {
+      topicListScroll = window.scrollY;
       selectedTopic = Number(selection.topic);
       mode = "learn";
       test = "idle";
     }
-    if (action === "subject-chat") subjectChat = true;
+    if (action === "subject-chat") { topicListScroll = window.scrollY; subjectChat = true; }
     if (action === "back-topics") { selectedTopic = -1; subjectChat = false; test = "idle"; }
-    if (selection.history) history = selection.history;
     if (action === "photo") {
-      addMessage("Ukázková fotografie zadání", "Nejdřív si označ, co máš zjistit. Potom můžeme projít první krok.");
-      return;
-    }
-    if (action === "starter") {
-      drafts.set(threadKey(), "Vysvětli mi prosím tento příklad: ");
-      renderStudy();
-      byId("draft").focus();
+      addMessage("Ukázková fotografie zadání", "Nejdřív si označ, co máš zjistit. Potom můžeme projít první krok.", false);
       return;
     }
     if (action === "flip") feedback = activeStudyTopic().detail;
@@ -635,6 +624,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       test = "result";
     }
     renderStudy();
+    if (selection.topic !== undefined || action === "subject-chat") byId("main").scrollIntoView({block:"start"});
+    if (action === "back-topics") window.scrollTo(0, topicListScroll);
   });
   mountSlides();
   renderSlide();

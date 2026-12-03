@@ -1,4 +1,4 @@
-const CACHE = "prizma-preview-v1";
+const CACHE = "prizma-preview-v2";
 const FILES = ["./", "./index.html", "./temata.js", "./ilustrace.js", "./manifest.webmanifest", "./ikona-192.png", "./ikona-512.png"];
 
 self.addEventListener("install", event => {
