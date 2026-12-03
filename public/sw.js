@@ -1,0 +1,25 @@
+const CACHE = "prizma-preview-v1";
+const FILES = ["./", "./index.html", "./temata.js", "./ilustrace.js", "./manifest.webmanifest", "./ikona-192.png", "./ikona-512.png"];
+
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith("prizma-preview-") && key !== CACHE).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", event => {
+  const {request} = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const file = FILES.find(candidate => new URL(candidate, self.registration.scope).href === url.href);
+  if (request.mode !== "navigate" && !file) return;
+  event.respondWith(fetch(request).catch(async () => {
+    const cache = await caches.open(CACHE);
+    return await cache.match(request) || (request.mode === "navigate" && await cache.match("./")) || Response.error();
+  }));
+});
