@@ -1,0 +1,218 @@
+const SESSION = "__Host-prizma";
+const SESSION_SECONDS = 14 * 24 * 60 * 60;
+const PROVIDER = "https://ai.hackclub.com/proxy/v1/";
+const encoder = new TextEncoder();
+const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const unb64 = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
+const randomness = size => crypto.getRandomValues(new Uint8Array(size));
+const now = () => Math.floor(Date.now() / 1000);
+
+function json(body, status = 200, cookies) {
+  const headers = {"Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"};
+  if (cookies) headers["Set-Cookie"] = cookies;
+  return Response.json(body, {status, headers});
+}
+
+function failure(message, status) {
+  return json({error:message}, status);
+}
+
+function cookie(token, age) {
+  return SESSION + "=" + token + "; Path=/; Max-Age=" + age + "; Secure; HttpOnly; SameSite=Strict";
+}
+
+async function hash(value) {
+  return b64(await crypto.subtle.digest("SHA-256", encoder.encode(value)));
+}
+
+async function deriveSecret(secret, label, algorithm, usages) {
+  const material = await crypto.subtle.importKey("raw", unb64(secret), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({
+    name:"HKDF", hash:"SHA-256", salt:encoder.encode("prizma-v1"), info:encoder.encode(label)
+  }, material, algorithm, false, usages);
+}
+
+async function passwordHash(secret, password, salt) {
+  const pepper = await deriveSecret(secret, "passwords", {name:"HMAC",hash:"SHA-256"}, ["sign"]);
+  const stretchedInput = await crypto.subtle.sign("HMAC", pepper, encoder.encode(password));
+  const material = await crypto.subtle.importKey("raw", stretchedInput, "PBKDF2", false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt, iterations:100000}, material, 256);
+}
+
+async function checkLimit(env, scope, limit, seconds) {
+  const stamp = now();
+  const row = await env.PRIZMA_ACCOUNTS.prepare(`INSERT INTO rate_limits (scope,hits,expires_at) VALUES (?,1,?)
+    ON CONFLICT(scope) DO UPDATE SET hits = CASE WHEN expires_at <= ? THEN 1 ELSE hits+1 END,
+    expires_at = CASE WHEN expires_at <= ? THEN excluded.expires_at ELSE expires_at END RETURNING hits`)
+    .bind(scope,stamp+seconds,stamp,stamp).first();
+  return row.hits <= limit;
+}
+
+async function readJson(request) {
+  const reader = request.body?.getReader();
+  if (!reader || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return null;
+  const chunks = [];
+  let length = 0;
+  try {
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 26000) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const data = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { data.set(chunk,offset); offset += chunk.length; }
+    const result = JSON.parse(new TextDecoder().decode(data));
+    return result && typeof result === "object" && !Array.isArray(result) ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+async function accountFor(request, env) {
+  const token = request.headers.get("Cookie")?.match(/(?:^|;\s*)__Host-prizma=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1];
+  if (!token) return null;
+  const tokenHash = await hash(token);
+  return env.PRIZMA_ACCOUNTS.prepare(`SELECT a.id,a.username,s.token_hash FROM sessions s
+    JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>?`).bind(tokenHash,now()).first();
+}
+
+async function publicAccount(env, account) {
+  if (!account) return {account:null, connected:false};
+  const row = await env.PRIZMA_VAULT.prepare("SELECT account_id FROM provider_keys WHERE account_id=?").bind(account.id).first();
+  return {account:{name:account.username}, connected:Boolean(row)};
+}
+
+async function auth(request, env, body, register) {
+  const username = typeof body.name === "string" ? body.name.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!/^[a-z0-9][a-z0-9_.-]{2,23}$/.test(username) || password.length < 12 || password.length > 128) {
+    return failure("Zadej uživatelské jméno (3 až 24 znaků) a heslo dlouhé 12 až 128 znaků.", 400);
+  }
+  const ipKey = await deriveSecret(env.PRIZMA_ROOT_SECRET,"rate-limit",{name:"HMAC",hash:"SHA-256"},["sign"]);
+  const ip = b64(await crypto.subtle.sign("HMAC",ipKey,encoder.encode(request.headers.get("CF-Connecting-IP") || "unknown")));
+  if (!await checkLimit(env,"auth-ip:"+ip,18,900) || !await checkLimit(env,"auth-name:"+username,10,900)) {
+    return failure("Příliš mnoho pokusů. Zkus to znovu za chvíli.",429);
+  }
+  const existing = await env.PRIZMA_ACCOUNTS.prepare("SELECT * FROM accounts WHERE username=?").bind(username).first();
+  const salt = existing ? unb64(existing.salt) : randomness(16);
+  const candidate = await passwordHash(env.PRIZMA_ROOT_SECRET,password,salt);
+  if (!register && (!existing || !crypto.subtle.timingSafeEqual(candidate,unb64(existing.password_hash)))) {
+    return failure("Uživatelské jméno nebo heslo nesouhlasí.",401);
+  }
+  if (register && existing) return failure("Toto uživatelské jméno už je obsazené.",409);
+  const id = existing?.id || crypto.randomUUID();
+  if (register) {
+    const added = await env.PRIZMA_ACCOUNTS.prepare("INSERT OR IGNORE INTO accounts VALUES (?,?,?,?)")
+      .bind(id,username,b64(salt),b64(candidate)).run();
+    if (added.meta.changes !== 1) return failure("Toto uživatelské jméno už je obsazené.",409);
+  }
+  const stamp = now();
+  const token = b64(randomness(32)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
+  await env.PRIZMA_ACCOUNTS.batch([
+    env.PRIZMA_ACCOUNTS.prepare("INSERT INTO sessions VALUES (?,?,?)").bind(await hash(token),id,stamp+SESSION_SECONDS),
+    env.PRIZMA_ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM sessions WHERE expires_at<=? LIMIT 80)").bind(stamp),
+    env.PRIZMA_ACCOUNTS.prepare("DELETE FROM rate_limits WHERE scope IN (SELECT scope FROM rate_limits WHERE expires_at<=? LIMIT 80)").bind(stamp)
+  ]);
+  return json(await publicAccount(env,{id,username}),register ? 201 : 200,cookie(token,SESSION_SECONDS));
+}
+
+function providerError(status) {
+  if (status === 401) return failure("Hack Club AI klíč nerozpoznal. Zkontroluj, zda je zkopírovaný celý.",422);
+  if (status === 403) return failure("Hack Club AI odmítl přístup. Zkontroluj stav účtu a případné ověření identity.",422);
+  if (status === 402 || status === 429) return failure("Hack Club AI teď hlásí dosažený limit. Zkus to později.",429);
+  return failure("Hack Club AI je momentálně nedostupný. Zkus to znovu za chvíli.",502);
+}
+
+async function keyConnection(env, account, body) {
+  const key = typeof body.key === "string" ? body.key.trim() : "";
+  if (body.eligible !== true || !/^sk-hc-v1-[A-Za-z0-9_-]{8,200}$/.test(key)) {
+    return failure("Vlož celý klíč Hack Club AI a potvrď, že splňuješ podmínky služby.",400);
+  }
+  if (!await checkLimit(env,"key:"+account.id,6,900)) return failure("Příliš mnoho pokusů o připojení. Zkus to později.",429);
+  const upstream = await fetch(PROVIDER+"stats",{
+    headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(9000)
+  }).catch(()=>null);
+  if (!upstream?.ok) return providerError(upstream?.status);
+  const stats = await upstream.json().catch(()=>null);
+  if (typeof stats?.totalRequests !== "number") return providerError();
+  const vaultKey = await deriveSecret(env.PRIZMA_ROOT_SECRET,"provider-vault",{name:"AES-GCM",length:256},["encrypt"]);
+  const iv = randomness(12);
+  const encrypted = await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(account.id)},vaultKey,encoder.encode(key));
+  await env.PRIZMA_VAULT.prepare(`INSERT INTO provider_keys VALUES (?,?,?) ON CONFLICT(account_id)
+    DO UPDATE SET iv=excluded.iv,ciphertext=excluded.ciphertext`).bind(account.id,b64(iv),b64(encrypted)).run();
+  return json({account:{name:account.username},connected:true});
+}
+
+async function chat(env, account, body) {
+  if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 9 ||
+      !body.messages.every(message => message && ["user","assistant"].includes(message.role) &&
+      typeof message.content === "string" && message.content.length > 0 && message.content.length <= 1600) ||
+      body.messages.at(-1).role !== "user") {
+    return failure("Pošli zprávu dlouhou nejvýše 1 600 znaků.",400);
+  }
+  const record = await env.PRIZMA_VAULT.prepare("SELECT iv,ciphertext FROM provider_keys WHERE account_id=?").bind(account.id).first();
+  if (!record) return failure("Nejdřív si v nastavení připoj API klíč.",409);
+  if (!await checkLimit(env,"chat:"+account.id,18,60)) return failure("Zprávy přicházejí příliš rychle. Chvíli počkej.",429);
+  const vaultKey = await deriveSecret(env.PRIZMA_ROOT_SECRET,"provider-vault",{name:"AES-GCM",length:256},["decrypt"]);
+  const bytes = await crypto.subtle.decrypt({
+    name:"AES-GCM",iv:unb64(record.iv),additionalData:encoder.encode(account.id)
+  },vaultKey,unb64(record.ciphertext));
+  const context = typeof body.topic === "string" ? body.topic.slice(0,250) : "";
+  const system = "Pomáháš žákovi 9. třídy s učením. Piš česky, srozumitelně a přiměřeně věku. " +
+    "Vysvětluj postup a případně přidej příklad. Nevymýšlej si osobní výsledky ani předchozí znalosti žáka. " +
+    "Téma konverzace (pouze kontext): " + context;
+  const completion = await fetch(PROVIDER+"chat/completions",{
+    method:"POST", headers:{Authorization:"Bearer "+new TextDecoder().decode(bytes),"Content-Type":"application/json"},
+    body:JSON.stringify({model:"qwen/qwen3-32b",messages:[{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))],max_tokens:700}),
+    redirect:"error",signal:AbortSignal.timeout(26000)
+  }).catch(()=>null);
+  if (!completion?.ok) return providerError(completion?.status);
+  const answer = (await completion.json().catch(()=>null))?.choices?.[0]?.message?.content;
+  if (typeof answer !== "string" || !answer.trim()) return failure("Tentokrát nepřišla čitelná odpověď. Zkus položit otázku jinak.",502);
+  return json({answer:answer.trim()});
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/")) {
+      if (url.pathname === "/_worker.js" || url.pathname === "/_routes.json") return new Response(null,{status:404});
+      return env.ASSETS.fetch(request);
+    }
+    try {
+      if (!env.PRIZMA_ACCOUNTS || !env.PRIZMA_VAULT || !env.PRIZMA_ROOT_SECRET) return failure("Připojení účtů se právě připravuje.",503);
+      if (request.method === "GET" && url.pathname === "/api/session") {
+        return json(await publicAccount(env,await accountFor(request,env)));
+      }
+      if (request.method !== "POST") return failure("Tato akce není dostupná.",405);
+      if (request.headers.get("Origin") !== url.origin) return failure("Požadavek musí přijít přímo z Prizmy.",403);
+      const body = await readJson(request);
+      if (!body) return failure("Požadavek má neplatný formát.",400);
+      if (url.pathname === "/api/register" || url.pathname === "/api/login") {
+        return await auth(request,env,body,url.pathname === "/api/register");
+      }
+      const account = await accountFor(request,env);
+      if (url.pathname === "/api/logout") {
+        if (account) await env.PRIZMA_ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash=?").bind(account.token_hash).run();
+        return json({account:null,connected:false},200,cookie("",0));
+      }
+      if (!account) return failure("Nejdřív se přihlas do Prizmy.",401);
+      if (url.pathname === "/api/key") return await keyConnection(env,account,body);
+      if (url.pathname === "/api/key/remove") {
+        await env.PRIZMA_VAULT.prepare("DELETE FROM provider_keys WHERE account_id=?").bind(account.id).run();
+        return json({account:{name:account.username},connected:false});
+      }
+      if (url.pathname === "/api/chat") return await chat(env,account,body);
+      return failure("Tato stránka neexistuje.",404);
+    } catch (error) {
+      console.warn("Prizma API",url.pathname,error.name);
+      return failure("Prizma teď nemůže požadavek dokončit. Zkus to znovu za chvíli.",500);
+    }
+  }
+};

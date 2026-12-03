@@ -11,17 +11,17 @@
 </head>
 <body>
 <div id="prizma-navrh" data-theme="dark">
-  <div class="pv-preview"><span>Veřejná studijní ukázka</span><button aria-pressed="true" data-view="study">Studijní plocha</button><button aria-pressed="false" data-view="intro">Představení</button><button aria-pressed="false" data-view="access">Přístup k účtu</button></div>
   <div class="pv-window">
     <header class="pv-top">
       <div class="pv-brand"><span class="pv-mark" aria-hidden="true"></span>Prizma</div>
       <div class="pv-tools">
-        <span id="pv-connected"><i></i> Ukázková data</span>
+        <span id="pv-connected" hidden><i></i> Klíč připojen</span>
         <button id="pv-theme" class="pv-square" type="button" aria-label="Zapnout světlý režim"><i data-lucide="sun" aria-hidden="true"></i></button>
-        <button id="pv-intro-login" class="pv-sign-in" type="button" data-action="intro-login" hidden>Přihlásit se</button>
+        <button id="pv-intro-login" type="button" data-action="intro-login">Přihlásit se</button>
+        <button id="pv-intro-register" class="pv-sign-in" type="button" data-action="intro-register">Zaregistrovat se</button>
       </div>
     </header>
-    <div id="pv-study" class="pv-layout">
+    <div id="pv-study" class="pv-layout" hidden>
       <aside class="pv-side" aria-label="Studijní navigace">
         <div class="pv-side-heading">Studium</div>
         <div class="pv-nav">
@@ -33,12 +33,12 @@
         <div class="pv-nav pv-subjects" id="pv-subjects"></div>
         <div class="pv-nav pv-account">
           <button data-mode="profile" aria-pressed="false"><i data-lucide="user-round" aria-hidden="true"></i> Profil &amp; XP</button>
-          <button data-view="access" aria-pressed="false"><i data-lucide="settings" aria-hidden="true"></i> Nastavení</button>
+          <button data-view="access"><i data-lucide="settings" aria-hidden="true"></i> Nastavení účtu</button>
         </div>
       </aside>
       <main class="pv-main" id="pv-main"></main>
     </div>
-    <section id="pv-intro" class="pv-feature" aria-label="Představení funkcí Prizmy" hidden>
+    <section id="pv-intro" class="pv-feature" aria-label="Představení funkcí Prizmy">
       <div class="pv-stages" id="pv-stages"></div>
       <div class="pv-slide-navigation">
         <div class="pv-pips" id="pv-slide-pips" aria-label="Výběr snímku"></div>
@@ -48,11 +48,7 @@
       </div>
     </section>
     <section id="pv-access" class="pv-access" hidden>
-      <div class="pv-access-card">
-        <span class="pv-panel-icon"><i data-lucide="key-round" aria-hidden="true"></i></span>
-        <h1>Tvůj účet Prizma</h1>
-        <div id="pv-access-content" aria-live="polite"></div>
-      </div>
+      <div class="pv-access-card" id="pv-access-content"></div>
     </section>
   </div>
 </div>
@@ -87,10 +83,6 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh h1 { font-size:clamp(31px,4.3vw,49px); font-weight:800; letter-spacing:-.065em; line-height:1.08; }
 #prizma-navrh h2 { font-size:16px; letter-spacing:-.025em; font-weight:800; }
 #prizma-navrh svg { width:17px; height:17px; flex:none; }
-#prizma-navrh .pv-preview { color:var(--foreground,#a1a1aa); display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:0 62px 12px 0; }
-#prizma-navrh .pv-preview span { margin-right:6px; font-size:12px; }
-#prizma-navrh .pv-preview button { padding:5px 10px; border-radius:999px; min-height:32px; font-size:12px; }
-#prizma-navrh .pv-preview [aria-pressed=true] { background:var(--lift); border-color:var(--line-strong); }
 #prizma-navrh .pv-window { border:1px solid var(--line); border-radius:20px; background:var(--bg); overflow:clip; box-shadow:var(--shadow); }
 #prizma-navrh .pv-top {
   display:flex; gap:10px; align-items:center; justify-content:space-between; padding:12px 20px;
@@ -230,6 +222,26 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   text-decoration-color:var(--slide-ink); text-underline-offset:.13em; text-decoration-thickness:.075em;
   text-decoration-skip-ink:auto;
 }
+#prizma-navrh .pv-spectrum {
+  --ray-a:#ffde28; --ray-b:#71ebbc; --ray-c:#79cfff; --ray-d:#eba7fb; --ray-e:#ff9c6f;
+  background-image:linear-gradient(90deg,var(--ray-a) 0%,var(--ray-b) 10%,var(--ray-c) 20%,var(--ray-d) 30%,var(--ray-e) 40%,var(--ray-a) 50%,var(--ray-b) 60%,var(--ray-c) 70%,var(--ray-d) 80%,var(--ray-e) 90%,var(--ray-a) 100%);
+  background-size:200% 100%; background-position:100% 50%;
+}
+#prizma-navrh[data-theme="light"] .pv-spectrum {
+  --ray-a:#795500; --ray-b:#007448; --ray-c:#135c9f; --ray-d:#8741a2; --ray-e:#a8441c;
+}
+@supports (background-clip:text) {
+  #prizma-navrh .pv-slide em.pv-spectrum {
+    background-clip:text; color:transparent;
+  }
+  #prizma-navrh .pv-slide[data-position="current"] .pv-spectrum {
+    animation:prizma-spectrum-right 8s linear infinite;
+  }
+}
+@keyframes prizma-spectrum-right {
+  from { background-position:100% 50%; }
+  to { background-position:0% 50%; }
+}
 #prizma-navrh .pv-slide-copy p:not(.pv-kicker) { max-width:35ch; color:var(--dim); font-size:15px; }
 #prizma-navrh .pv-slide-art { min-width:0; transition:transform .65s var(--ease); transform:translateY(10px) scale(.98); }
 #prizma-navrh .pv-slide[data-position="current"] .pv-slide-art { transform:translateY(0) scale(1); }
@@ -286,9 +298,21 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-slide-navigation [data-action="prev-slide"]::before { transform:rotate(135deg); margin-left:3px; margin-right:0; }
 #prizma-navrh .pv-slide-navigation .pv-square i, #prizma-navrh .pv-slide-navigation .pv-square svg { display:none; }
 #prizma-navrh .pv-access { display:grid; place-items:center; min-height:370px; padding:clamp(17px,5vw,49px); }
-#prizma-navrh .pv-access-card { display:grid; gap:12px; width:min(100%,440px); background:var(--surface); border:1px solid var(--line); border-radius:17px; padding:clamp(18px,4vw,32px); box-shadow:var(--shadow); }
+#prizma-navrh .pv-access-card { display:grid; gap:15px; width:min(100%,530px); background:var(--surface); border:1px solid var(--line); border-radius:17px; padding:clamp(18px,4vw,32px); box-shadow:var(--shadow); }
 #prizma-navrh .pv-access h1 { font-size:clamp(28px,4.1vw,37px); }
-#prizma-navrh .pv-access .pv-actions { margin-top:15px; }
+#prizma-navrh .pv-access-form, #prizma-navrh .pv-fields { display:grid; gap:11px; }
+#prizma-navrh .pv-field { display:grid; gap:4px; font-weight:700; }
+#prizma-navrh .pv-field input { width:100%; min-width:0; background:var(--well); border-color:var(--line-strong); font-size:16px; }
+#prizma-navrh .pv-check { display:flex; gap:8px; align-items:flex-start; font-size:13px; }
+#prizma-navrh .pv-check input { flex:none; margin:4px 0 0; min-height:0; accent-color:var(--accent); }
+#prizma-navrh .pv-access a { color:var(--edge); text-underline-offset:.2em; }
+#prizma-navrh .pv-form-message { font-size:13px; font-weight:700; }
+#prizma-navrh .pv-form-message:empty { display:none; }
+#prizma-navrh .pv-form-message[data-error="true"] { color:#ff9ca7; }
+#prizma-navrh[data-theme="light"] .pv-form-message[data-error="true"] { color:#a51d35; }
+#prizma-navrh .pv-step-list { list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:0; margin:0; }
+#prizma-navrh .pv-step-list li { padding-top:5px; border-top:3px solid var(--line-strong); color:var(--dim); font-size:12px; }
+#prizma-navrh .pv-step-list [aria-current="step"] { border-color:var(--edge); color:var(--fg); font-weight:800; }
 @media(max-width:810px) {
   #prizma-navrh .topic-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -306,7 +330,6 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   #prizma-navrh .pv-slide-art { width:min(100%,360px); }
   #prizma-navrh .pv-art { max-width:225px; }
   #prizma-navrh .pv-slide-copy { gap:9px; }
-  #prizma-navrh .pv-preview { padding-right:40px; }
 }
 @media(pointer:coarse) {
   #prizma-navrh button, #prizma-navrh .pv-nav button, #prizma-navrh .pv-topic-header button, #prizma-navrh .pv-composer button,
@@ -315,6 +338,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 }
 @media(prefers-reduced-motion:reduce) {
   #prizma-navrh *, #prizma-navrh *::before { transition-duration:0s!important; transition-delay:0s!important; }
+  #prizma-navrh .pv-slide[data-position="current"] .pv-spectrum { animation:none; }
+}
+@media(forced-colors:active) {
+  #prizma-navrh .pv-slide em.pv-spectrum { color:CanvasText; background:none; }
 }
 </style>
 <script src="./temata.js"></script>
@@ -341,7 +368,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   const demo = (iconName, title, content) => '<div class="pv-demo"><div class="pv-demo-head">' + iconTile(iconName) + title + '</div>' + content + '</div>';
   const slides = [
     {
-      label:"Prizma pro 9. třídu", title:"Každý předmět v <em>jiném světle.</em>",
+      label:"Prizma pro 9. třídu", title:"Každý předmět v <em class=\"pv-spectrum\">jiném světle.</em>",
       description:"Měj otázky, zápisy a výsledky pohromadě. Vrať se k tomu, co jsi už probral, a pokračuj vlastním tempem.",
       color:"#ffde28", light:"#806000",
       art:'<div class="pv-art" aria-hidden="true"><div class="pv-prism"></div></div>'
@@ -408,10 +435,13 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   });
   let mode = "learn", subject = 0, selectedTopic = -1;
   let subjectChat = false, topicListScroll = 0;
-  let slide = 0, access = 0, test = "idle", format = "Ano/Ne";
+  let slide = 0, access = "login", test = "idle", format = "Ano/Ne";
+  let session = {account:null,connected:false}, guideStep = 0, accessBusy = false;
   let feedback = "";
   const conversations = new Map();
   const drafts = new Map();
+  const pendingMessages = new Set();
+  const chatErrors = new Map();
   const threadKey = () => subject + "/" + selectedTopic;
   const currentTopic = () => practiceTopics[subject][selectedTopic];
   const activeStudyTopic = () => currentTopic() || practiceTopics[subject][0];
@@ -434,15 +464,19 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const initial = topic ? '<article class="pv-message-reply pv-note"><strong>' + htmlText(topic.term) +
       '</strong><p>' + htmlText(topic.detail) + '</p><time>' + htmlText(topic.notes) + '</time></article>'
       : '<p class="pv-message-reply">Na čem dnes pracuješ?</p>';
-    const messages = conversations.get(threadKey()) || [];
+    const key = threadKey();
+    const messages = conversations.get(key) || [];
+    const sending = pendingMessages.has(key);
     return '<header class="pv-topic-header">' + button("back-topics","‹ Zpět na témata") +
       '<h1>' + htmlText(title) + '</h1></header><section class="pv-conversation" aria-label="Konverzace">' +
       '<div class="pv-thread" id="pv-thread" role="log">' + initial +
       messages.map(({question, answer}) => '<p class="pv-message-own">' + htmlText(question) + '</p><p class="pv-message-reply">' + htmlText(answer) + '</p>').join("") +
       '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
       '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600">' +
-      htmlText(drafts.get(threadKey()) || "") + '</textarea>' + button("photo", icon("paperclip") + "Přiložit fotku") +
-      '<button type="submit" class="pv-primary">Odeslat' + icon("arrow-up") + '</button></form></div></section>';
+      htmlText(drafts.get(key) || "") + '</textarea>' + button("photo", icon("paperclip") + "Přiložit fotku") +
+      '<button type="submit" class="pv-primary"' + (sending ? " disabled" : "") + '>' +
+      (sending ? "Čekám na odpověď…" : "Odeslat" + icon("arrow-up")) + '</button></form>' +
+      '<p class="pv-form-message" role="status" data-error="true">' + htmlText(chatErrors.get(key) || "") + '</p></div></section>';
   }
   function renderStudy() {
     const [name, accent, ink] = subjects[subject];
@@ -493,7 +527,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     byId("draft").focus({preventScroll:true});
     byId("thread").lastElementChild?.scrollIntoView({block:"nearest"});
   }
-  function previewAnswer(question) {
+  function localStudyAnswer(question) {
     const topic = currentTopic();
     const text = question.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
     if (/vysled|skore|jak se mi vedlo|historie test/.test(text)) {
@@ -501,22 +535,104 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       return "Poslední ukázkové výsledky\n" + attempts.map(({score, date, title}) =>
         (title ? title + " · " : "") + date + " · " + score + " %").join("\n");
     }
-    if (!topic) return "Pro dotaz k probranému učivu napiš název tématu nebo otevři jeho kartu.";
-    if (/zapis|poznamk|shrnut|shrn/.test(text)) return topic.term + "\n" + topic.detail;
-    if (/procvic|zopaku|otazku/.test(text)) return "Zkus vlastními slovy vysvětlit pojem „" + topic.term + "“. Co je na něm podstatné?";
-    return topic.detail;
+    if (topic && /zapis|poznamk|shrnut|shrn/.test(text)) return topic.term + "\n" + topic.detail;
+    return null;
   }
   function show(view) {
+    if (view === "study" && !session.account) view = "intro";
+    if (view === "study" && !session.connected) { access = "key"; view = "access"; }
     ["study","intro","access"].forEach(name => { byId(name).hidden = name !== view; });
     byId("connected").hidden = view !== "study";
-    byId("intro-login").hidden = view !== "intro";
-    root.querySelectorAll(".pv-preview [data-view]").forEach(node => node.setAttribute("aria-pressed", String(node.dataset.view === view)));
+    byId("intro-login").hidden = view !== "intro" || Boolean(session.account);
+    byId("intro-register").hidden = byId("intro-login").hidden;
     if (view === "access") renderAccess();
   }
+  const guide = [
+    {label:"Přihlášení", title:"Otevři Hack Club AI", content:'<p>V nové kartě otevři <a href="https://ai.hackclub.com/" target="_blank" rel="noopener noreferrer">Hack Club AI</a> a zvol přihlášení přes Hack Club. Použij svůj vlastní účet. Pokud služba zobrazí ověření identity, dokonči ho přímo tam.</p>'},
+    {label:"Vytvoření", title:"Vytvoř vlastní klíč", content:'<p>Na ovládacím panelu Hack Club AI najdi správu API klíčů a zvol vytvoření nového klíče. Pojmenuj ho třeba „Prizma“, abys ho později snadno poznal.</p>'},
+    {label:"Zkopírování", title:"Zkopíruj celý klíč", content:'<p>Zkopíruj zobrazený klíč začínající <code>sk-hc-v1-</code> a vrať se do této karty. Vlož ho do pole v dalším kroku. Klíč umožňuje čerpat tvůj limit, proto ho uchovávej v soukromí.</p>'},
+    {label:"Ověření", title:"Vlož klíč do Prizmy", content:'<p>Prizma ověří spojení a uloží klíč šifrovaně ke tvému účtu. Po přihlášení na jiném zařízení ho už nemusíš znovu zadávat.</p>'}
+  ];
+  const accessMessage = '<p id="pv-access-message" class="pv-form-message" role="status"></p>';
   function renderAccess() {
-    const descriptions = ["Tady je ukázka obrazovky. Skutečné přihlášení a API připojení v této verzi nejsou zapojené.","Přihlášený účet si bude pamatovat pokrok i připojení k AI.","Ukázkový účet Žák 9.A"];
-    const commands = ["Ukázat přihlášený stav","Ukázat ověřené připojení","Přejít do studijní plochy"];
-    byId("access-content").innerHTML = '<p>' + descriptions[access] + '</p>' + actions(button("access-step",commands[access],true));
+    const content = byId("access-content");
+    if (!session.account) {
+      const registering = access === "register";
+      const title = registering ? "Zaregistrovat se" : "Přihlásit se";
+      content.innerHTML = '<h1>' + title + '</h1><p class="pv-detail">' +
+        (registering ? "Vytvoř si uživatelské jméno a heslo. Tím si připravíš účet pro připojení vlastního klíče." : "Přihlas se svým uživatelským jménem a heslem.") +
+        '</p><form class="pv-access-form" id="pv-auth-form"><div class="pv-fields">' +
+        '<label class="pv-field">Uživatelské jméno<input name="name" autocomplete="username" required minlength="3" maxlength="24" autocapitalize="off" spellcheck="false"></label>' +
+        (registering ? '<small class="pv-detail">3 až 24 znaků. Použij písmena bez diakritiky, čísla, tečku, podtržítko nebo pomlčku.</small>' : "") +
+        '<label class="pv-field">Heslo<input name="password" type="password" autocomplete="' + (registering ? "new-password" : "current-password") +
+        '" required minlength="12" maxlength="128"></label>' + (registering ? '<small class="pv-detail">Nejméně 12 znaků. Přihlašovací údaje si ulož do správce hesel.</small>' : "") +
+        '</div>' + accessMessage + actions('<button class="pv-primary" type="submit">' + title + '</button>',
+          button(registering ? "intro-login" : "intro-register",registering ? "Už mám účet" : "Vytvořit účet"),button("intro-back","Zpět k představení")) + '</form>';
+      return;
+    }
+    if (access === "settings" && session.connected) {
+      content.innerHTML = '<h1>Nastavení účtu</h1><p>Přihlášený účet <strong>' + htmlText(session.account.name) +
+        '</strong></p><p class="pv-detail">Klíč Hack Club AI je připojený.</p>' + accessMessage +
+        actions(button("study-back","Zpět do studia",true),button("replace-key","Vyměnit klíč"),button("remove-key","Odebrat klíč"),button("logout","Odhlásit se"));
+      return;
+    }
+    const step = guide[guideStep];
+    const final = guideStep === guide.length - 1;
+    const steps = guide.map(({label},index) => '<li' + (index === guideStep ? ' aria-current="step"' : "") + '>' + htmlText(label) + '</li>').join("");
+    const prompt = final ? '<form id="pv-key-form" class="pv-access-form"><label class="pv-field">API klíč Hack Club AI' +
+      '<input name="key" type="password" placeholder="sk-hc-v1-…" autocomplete="off" spellcheck="false" maxlength="220" required></label>' +
+      '<label class="pv-check"><input name="eligible" type="checkbox" required><span>Mám vlastní klíč a splňuji <a href="https://docs.ai.hackclub.com/guide/rules.html" target="_blank" rel="noopener noreferrer">pravidla Hack Club AI</a>.</span></label>' +
+      accessMessage + actions('<button type="submit" class="pv-primary">Ověřit a uložit klíč</button>',button("guide-prev","Zpět")) + '</form>'
+      : accessMessage + actions(button("guide-next","Další krok",true),guideStep ? button("guide-prev","Zpět") : "",button("guide-skip","Už mám klíč"));
+    content.innerHTML = '<p class="pv-kicker">Bezplatný klíč Hack Club AI · krok ' + (guideStep + 1) + ' ze ' + guide.length +
+      '</p><h1>' + htmlText(step.title) + '</h1><ol class="pv-step-list">' + steps + '</ol>' + step.content + prompt +
+      actions(session.connected ? button("account-settings","Zpět do nastavení") : "",button("logout","Odhlásit se"));
+  }
+  async function api(path, body) {
+    const response = await fetch("./api/" + path,body === undefined ? {cache:"no-store"} : {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+    });
+    const result = await response.json().catch(()=>null);
+    if (!response.ok || !result) throw new Error(result?.error || "Služba Prizmy momentálně neodpovídá.");
+    return result;
+  }
+  function setAccessMessage(message, isError = false) {
+    const status = byId("access-message");
+    if (!status) return;
+    status.dataset.error = String(isError);
+    status.textContent = message;
+  }
+  async function performAccess(action, data = {}) {
+    if (accessBusy) return;
+    accessBusy = true;
+    setAccessMessage("Chvilku strpení…");
+    try {
+      session = await api(action,data);
+      if (action === "logout") {
+        conversations.clear();
+        drafts.clear();
+        chatErrors.clear();
+        show("intro");
+      } else {
+        guideStep = 0;
+        if (session.connected) show("study");
+        else { access = "key"; show("access"); }
+      }
+    } catch (error) {
+      setAccessMessage(error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu a zkus to znovu." : error.message,true);
+    } finally {
+      accessBusy = false;
+    }
+  }
+  async function restoreSession() {
+    try {
+      const restored = await api("session");
+      if (session.account || accessBusy) return;
+      session = restored;
+      if (session.account) show("study");
+    } catch {
+      return;
+    }
   }
   function mountSlides() {
     byId("stages").innerHTML = slides.map(({label, title, description, color, light, art}, index) =>
@@ -549,12 +665,53 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   root.addEventListener("input", event => {
     if (event.target.id === "pv-draft") drafts.set(threadKey(), event.target.value);
   });
-  root.addEventListener("submit", event => {
-    if (event.target.id !== "pv-composer") return;
+  root.addEventListener("submit", async event => {
+    const form = event.target;
+    if (!["pv-auth-form","pv-key-form","pv-composer"].includes(form.id)) return;
     event.preventDefault();
+    if (form.id === "pv-auth-form") {
+      const fields = new FormData(form);
+      await performAccess(access === "register" ? "register" : "login",{name:fields.get("name"),password:fields.get("password")});
+      return;
+    }
+    if (form.id === "pv-key-form") {
+      const fields = new FormData(form);
+      await performAccess("key",{key:fields.get("key"),eligible:fields.has("eligible")});
+      return;
+    }
+    const key = threadKey();
     const question = byId("draft").value.trim();
-    if (!question) return;
-    addMessage(question, previewAnswer(question));
+    if (!question || pendingMessages.has(key)) return;
+    chatErrors.delete(key);
+    const savedAnswer = localStudyAnswer(question);
+    if (savedAnswer) { addMessage(question,savedAnswer); return; }
+    const identity = session.account?.name;
+    const messages = (conversations.get(key) || []).slice(-4).flatMap(({question,answer}) => [
+      {role:"user",content:question.slice(0,1600)},{role:"assistant",content:answer.slice(0,1600)}
+    ]);
+    messages.push({role:"user",content:question});
+    const topic = currentTopic()?.title || subjects[subject][0];
+    drafts.set(key,question);
+    pendingMessages.add(key);
+    renderStudy();
+    try {
+      const {answer} = await api("chat",{messages,topic});
+      if (session.account?.name !== identity) return;
+      if (mode === "learn" && threadKey() === key) addMessage(question,answer,drafts.get(key) === question);
+      else {
+        conversations.set(key,[...(conversations.get(key) || []),{question,answer}]);
+        if (drafts.get(key) === question) drafts.delete(key);
+      }
+    } catch (error) {
+      if (session.account?.name === identity) chatErrors.set(key,error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message);
+    } finally {
+      pendingMessages.delete(key);
+      if (mode === "learn" && threadKey() === key && session.account?.name === identity) {
+        renderStudy();
+        byId("draft")?.focus({preventScroll:true});
+        byId("thread")?.lastElementChild?.scrollIntoView({block:"nearest"});
+      }
+    }
   });
   root.addEventListener("keydown", event => {
     if (event.target.id === "pv-draft" && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -572,7 +729,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const target = event.target.closest("button");
     if (!target) return;
     const {view, action} = target.dataset;
-    if (view) { show(view); return; }
+    if (view) { if (view === "access") access = "settings"; show(view); return; }
     if (target.id === "pv-theme") {
       root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
       target.setAttribute("aria-label", root.dataset.theme === "dark" ? "Zapnout světlý režim" : "Zapnout tmavý režim");
@@ -581,15 +738,28 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       renderSlide();
       return;
     }
-    if (action === "intro-login") { access = 0; show("access"); return; }
+    if (action === "intro-login" || action === "intro-register") {
+      if (session.account) { show("study"); return; }
+      access = action === "intro-register" ? "register" : "login";
+      show("access");
+      return;
+    }
+    if (action === "intro-back") { show("intro"); return; }
+    if (action === "guide-next" || action === "guide-prev" || action === "guide-skip") {
+      guideStep = action === "guide-skip" ? guide.length - 1 : Math.max(0,Math.min(guide.length - 1,guideStep + (action === "guide-next" ? 1 : -1)));
+      renderAccess();
+      return;
+    }
+    if (action === "replace-key") { access = "key"; guideStep = 0; renderAccess(); return; }
+    if (action === "account-settings") { access = "settings"; renderAccess(); return; }
+    if (action === "study-back") { show("study"); return; }
+    if (action === "logout" || action === "remove-key") {
+      void performAccess(action === "remove-key" ? "key/remove" : "logout");
+      return;
+    }
     if (target.dataset.jumpSlide !== undefined) { moveSlide(Number(target.dataset.jumpSlide)); return; }
     if (action === "prev-slide") { moveSlide(slide - 1); return; }
     if (action === "next-slide") { moveSlide(slide + 1); return; }
-    if (action === "access-step") {
-      if (access === 2) show("study");
-      else { access += 1; renderAccess(); }
-      return;
-    }
     const selection = target.dataset;
     if (!action && !selection.mode && selection.subject === undefined && selection.topic === undefined) return;
     if (selection.mode) { mode = selection.mode; feedback = ""; }
@@ -630,6 +800,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   mountSlides();
   renderSlide();
   renderStudy();
+  show("intro");
+  void restoreSession();
 })();
 </script>
 <script>
