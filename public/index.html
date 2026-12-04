@@ -59,6 +59,7 @@
 <style>
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap");
 body { margin:0; padding:clamp(10px,2vw,24px); background:#0b0d13; }
+body:has(#pv-study:not([hidden])) { padding:0; }
 body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh {
   color-scheme:dark; --bg:#0f1117; --surface:#181b24; --lift:#222633; --well:#12151d;
@@ -88,6 +89,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh h2 { font-size:16px; letter-spacing:-.025em; font-weight:800; }
 #prizma-navrh svg { width:17px; height:17px; flex:none; }
 #prizma-navrh .pv-window { border:1px solid var(--line); border-radius:20px; background:var(--bg); overflow:clip; box-shadow:var(--shadow); }
+#prizma-navrh:has(#pv-study:not([hidden])) { max-width:none; }
+#prizma-navrh .pv-window:has(#pv-study:not([hidden])) { min-height:100dvh; border:0; border-radius:0; box-shadow:none; }
+#prizma-navrh .pv-window:has(#pv-study:not([hidden]) .pv-main:not([data-state="conversation"])) { display:flex; flex-direction:column; }
+#prizma-navrh .pv-window:has(.pv-main:not([data-state="conversation"])) #pv-study { flex:1; }
 #prizma-navrh .pv-top {
   display:flex; gap:10px; align-items:center; justify-content:space-between; padding:12px 20px;
   background:var(--surface); border-bottom:1px solid var(--line);
@@ -167,7 +172,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .topic-card-copy small b { color:var(--edge); }
 body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow:hidden; }
 #prizma-navrh .pv-window:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) {
-  height:calc(100dvh - clamp(10px,2vw,24px) * 2); display:grid; grid-template-rows:auto minmax(0,1fr);
+  height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr);
 }
 #prizma-navrh .pv-layout:has(.pv-main[data-state="conversation"]) { min-height:0; grid-template-rows:minmax(0,1fr); }
 #prizma-navrh .pv-layout:has(.pv-main[data-state="conversation"]) .pv-side { overflow-y:auto; overscroll-behavior:contain; }
@@ -179,20 +184,19 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
 #prizma-navrh .pv-topic-header h1 { font-size:clamp(17px,2.4vw,23px); letter-spacing:-.035em; overflow-wrap:anywhere; }
 #prizma-navrh .pv-topic-header button { padding:5px 9px; font-size:12px; min-height:34px; white-space:nowrap; }
 #prizma-navrh .pv-conversation {
-  width:min(100%,760px); margin-inline:auto; display:flex; flex-direction:column; min-width:0;
-  min-height:0; padding-inline:clamp(14px,4vw,34px);
+  width:100%; display:flex; flex-direction:column; min-width:0; min-height:0;
 }
 #prizma-navrh .pv-thread {
-  display:grid; gap:19px; align-content:start; flex:1; padding:clamp(21px,5vw,47px) 2px 24px;
-  min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  display:grid; gap:19px; align-content:start; flex:1; padding:clamp(21px,5vw,47px) clamp(14px,4vw,56px) 24px;
+  min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable;
   font-size:15px; line-height:1.68; overflow-wrap:anywhere;
 }
 #prizma-navrh .pv-message-own { justify-self:end; max-width:min(86%,55ch); background:var(--lift); border-radius:19px 19px 5px 19px; padding:9px 14px; white-space:pre-wrap; }
-#prizma-navrh .pv-message-reply { max-width:66ch; white-space:pre-wrap; }
+#prizma-navrh .pv-message-reply { max-width:95ch; white-space:pre-wrap; }
 #prizma-navrh .pv-note { padding-left:13px; border-left:2px solid var(--line-strong); display:grid; gap:5px; }
 #prizma-navrh .pv-note strong { font-family:var(--display); font-size:16px; }
 #prizma-navrh .pv-note time { font-size:12px; color:var(--dim); }
-#prizma-navrh .pv-compose-dock { flex:none; padding:10px 0 max(13px,env(safe-area-inset-bottom)); background:var(--bg); }
+#prizma-navrh .pv-compose-dock { flex:none; padding:10px clamp(14px,4vw,56px) max(13px,env(safe-area-inset-bottom)); background:var(--bg); }
 #prizma-navrh .pv-composer {
   display:flex; flex-wrap:wrap; gap:5px; border:1px solid var(--line-strong); background:var(--surface); border-radius:20px; padding:8px 10px;
 }
