@@ -313,6 +313,12 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-step-list { list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:0; margin:0; }
 #prizma-navrh .pv-step-list li { padding-top:5px; border-top:3px solid var(--line-strong); color:var(--dim); font-size:12px; }
 #prizma-navrh .pv-step-list [aria-current="step"] { border-color:var(--edge); color:var(--fg); font-weight:800; }
+#prizma-navrh .pv-guide-figure { margin:0; border:1px solid var(--line-strong); border-radius:12px; overflow:hidden; }
+#prizma-navrh .pv-guide-figure figcaption { padding:7px 12px; font-size:12px; color:var(--dim); background:var(--well); border-bottom:1px solid var(--line); }
+#prizma-navrh .pv-guide-diagram { display:grid; justify-items:start; gap:9px; padding:13px; overflow-wrap:anywhere; }
+#prizma-navrh .pv-guide-target { display:inline-block; max-width:100%; padding:5px 10px; outline:2px solid var(--edge); border-radius:7px; background:var(--well); font-weight:700; }
+#prizma-navrh .pv-guide-sign-in { background:#ffbc49; color:#211303; }
+#prizma-navrh .pv-guide-callout { color:var(--edge); font-size:13px; font-weight:800; }
 @media(max-width:810px) {
   #prizma-navrh .topic-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
@@ -553,6 +559,18 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     {label:"Zkopírování", title:"Zkopíruj celý klíč", content:'<p>Zkopíruj zobrazený klíč začínající <code>sk-hc-v1-</code> a vrať se do této karty. Vlož ho do pole v dalším kroku. Klíč umožňuje čerpat tvůj limit, proto ho uchovávej v soukromí.</p>'},
     {label:"Ověření", title:"Vlož klíč do Prizmy", content:'<p>Prizma ověří spojení a uloží klíč šifrovaně ke tvému účtu. Po přihlášení na jiném zařízení ho už nemusíš znovu zadávat.</p>'}
   ];
+  const guideFigures = [
+    ["Ilustrační náhled · ai.hackclub.com", "Free AI APIs for Hack Clubbers.", '<span class="pv-guide-target pv-guide-sign-in">Sign in with Hack Club →</span>', "Na stránce hledej žluté tlačítko."],
+    ["Ilustrační náhled · po přihlášení", "Správa API klíčů", '<span class="pv-guide-target">Vytvořit nový klíč</span>', "Zvol vytvoření klíče a pojmenuj ho Prizma."],
+    ["Ilustrační náhled · vytvořený klíč", "sk-hc-v1-••••••••", '<span class="pv-guide-target">Zkopírovat</span>', "Zkopíruj celý klíč a vrať se do Prizmy."],
+    ["Ilustrační náhled · Prizma", "API klíč Hack Club AI · sk-hc-v1-••••••••", '<span class="pv-guide-target">Ověřit a uložit klíč</span>', "Vlož klíč do pole níže, potvrď pravidla a klikni na ověření."]
+  ];
+  function renderGuideFigure(index) {
+    const [caption, context, target, instruction] = guideFigures[index];
+    return '<figure class="pv-guide-figure"><figcaption>' + htmlText(caption) +
+      '</figcaption><div class="pv-guide-diagram">' + (context ? '<span>' + htmlText(context) + '</span>' : "") +
+      target + '<span class="pv-guide-callout"><span aria-hidden="true">↑</span> ' + htmlText(instruction) + '</span></div></figure>';
+  }
   const accessMessage = '<p id="pv-access-message" class="pv-form-message" role="status"></p>';
   function renderAccess() {
     const content = byId("access-content");
@@ -585,7 +603,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       accessMessage + actions('<button type="submit" class="pv-primary">Ověřit a uložit klíč</button>',button("guide-prev","Zpět")) + '</form>'
       : accessMessage + actions(button("guide-next","Další krok",true),guideStep ? button("guide-prev","Zpět") : "",button("guide-skip","Už mám klíč"));
     content.innerHTML = '<p class="pv-kicker">Bezplatný klíč Hack Club AI · krok ' + (guideStep + 1) + ' ze ' + guide.length +
-      '</p><h1>' + htmlText(step.title) + '</h1><ol class="pv-step-list">' + steps + '</ol>' + step.content + prompt +
+      '</p><h1>' + htmlText(step.title) + '</h1><ol class="pv-step-list">' + steps + '</ol>' + step.content + renderGuideFigure(guideStep) + prompt +
       actions(session.connected ? button("account-settings","Zpět do nastavení") : "",button("logout","Odhlásit se"));
   }
   async function api(path, body) {
