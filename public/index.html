@@ -431,6 +431,9 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   ];
   let practiceTopics = subjects.map(()=>[]);
   const topicStorageKey = () => "prizma-temata:" + session.account?.name;
+  const topicState = topic => topic.state === "hidden" || topic.state === "trash" ? topic.state : "active";
+  const subjectTopics = state => practiceTopics[subject].map((topic,index)=>({topic,index}))
+    .filter(({topic})=>topicState(topic) === state);
   function loadTopics() {
     try {
       const saved = JSON.parse(localStorage.getItem(topicStorageKey()));
@@ -440,6 +443,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     subjectChat = false;
     addingTopic = false;
     editingTopic = null;
+    topicView = "active";
     test = "idle";
     exam = undefined;
     conversations.clear();
@@ -466,6 +470,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   let mode = "learn", subject = 0, selectedTopic = -1;
   let subjectChat = false, topicListScroll = 0, addingTopic = false;
   let editingTopic = null, topicMenu, pressTimer, suppressTopicClick = 0;
+  let topicView = "active", topicNotice = "";
   let slide = 0, access = "login", test = "idle", format = "A/B/C/D";
   let session = {account:null,connected:false,cloud:null}, guideStep = 0, accessBusy = false;
   const practiceRuns = new Map(), testResults = new Map();
@@ -696,9 +701,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   function renderAssessment(name) {
     const topic = currentTopic();
     if (topic) name = topic.title;
-    if (!topic && (mode === "practice" || test === "idle") && practiceTopics[subject].length) {
+    const activeTopics = subjectTopics("active");
+    if (!topic && (mode === "practice" || test === "idle") && activeTopics.length) {
       return assessmentCard(mode === "test" ? "Vyber téma testu" : "Vyber téma procvičování",
-        actions(...practiceTopics[subject].map((item,index)=>
+        actions(...activeTopics.map(({topic:item,index})=>
           '<button type="button" data-assessment-topic="' + index + '">' + htmlText(item.title) + '</button>')));
     }
     if (topic && !questions().length) {
@@ -808,7 +814,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '<p role="status" data-result="' + exercise.result + '">' + htmlText(exercise.message) + '</p></form>';
   }
   function renderTopicGrid() {
-    const cards = practiceTopics[subject].map((topic, index) =>
+    const cards = subjectTopics("active").map(({topic,index})=>
       '<div class="pv-topic-tile"><button class="topic-card" type="button" data-topic="' + index + '"><div class="topic-image">' +
       window.prizmaIllustration({...topic,kind:topicKind(topic.title),subject}, htmlText) + '</div><span class="topic-card-copy"><strong>' + htmlText(topic.title) +
       '</strong></span></button><button type="button" class="pv-topic-more" data-topic-menu="' + index +
@@ -820,9 +826,20 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '<p class="pv-form-message" role="status"></p>' +
       actions('<button class="pv-primary" type="submit">' + (editing ? "Uložit název" : "Vytvořit téma") + '</button>',
         button("cancel-topic","Zrušit")) + '</form>' : "";
-    return '<div class="topic-toolbar"><h2>Moje témata</h2>' + actions(button("new-topic","Nové téma",true),button("subject-chat","Otevřít chat předmětu")) +
-      '</div>' + form + (cards ? '<div class="topic-grid">' + cards + '</div>' :
-        '<p class="pv-panel">Zatím tu nemáš žádné téma. Přidej, co právě probíráš.</p>');
+    const views = [["active","Moje témata"],["hidden","Skrytá témata"],["trash","Koš"]];
+    const navigation = '<div class="pv-actions" role="group" aria-label="Zobrazení témat">' + views.map(([value,label])=>
+      '<button type="button" data-topic-view="' + value + '" aria-pressed="' + (topicView === value) + '">' + label + '</button>').join("") + '</div>';
+    const status = '<p class="pv-form-message pv-topic-notice" role="status">' + htmlText(topicNotice) + '</p>';
+    const toolbar = '<div class="topic-toolbar">' + navigation + (topicView === "active" ?
+      actions(button("new-topic","Nové téma",true),button("subject-chat","Otevřít chat předmětu")) : "") + '</div>';
+    if (topicView !== "active") {
+      const rows = subjectTopics(topicView).map(({topic,index})=>'<li class="pv-topic-row"><strong>' + htmlText(topic.title) +
+        '</strong><button type="button" data-restore-topic="' + index + '">Obnovit téma</button></li>').join("");
+      return toolbar + status + (rows ? '<ul class="pv-topic-rows">' + rows + '</ul>' :
+        '<p class="pv-panel">' + (topicView === "hidden" ? "Nemáš tu žádná skrytá témata." : "Koš je prázdný.") + '</p>');
+    }
+    return toolbar + status + form + (cards ? '<div class="topic-grid">' + cards + '</div>' :
+      '<p class="pv-panel">Zatím tu nemáš žádné zobrazené téma. Přidej, co právě probíráš.</p>');
 
   }
   function waitingCard(label, index, preview = false) {
@@ -1219,13 +1236,33 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     menu.className = "pv-topic-menu";
     menu.setAttribute("role","group");
     menu.setAttribute("aria-label","Možnosti tématu");
-    menu.innerHTML = button("rename-topic","Přejmenovat téma");
+    menu.innerHTML = button("rename-topic","Přejmenovat téma") +
+      button("hide-topic","Skrýt téma") + button("trash-topic","Přesunout do koše");
     trigger?.setAttribute("aria-expanded","true");
     root.append(menu);
     menu.style.left = Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8)) + "px";
     menu.style.top = Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8)) + "px";
     topicMenu = {menu,trigger,index};
     menu.querySelector("button").focus({preventScroll:true});
+  }
+  function moveTopic(index,state) {
+    const topic = practiceTopics[subject][index];
+    if (!topic) return;
+    const updated = practiceTopics.map((topics,subjectIndex)=>subjectIndex !== subject ? topics :
+      topics.map((item,itemIndex)=>itemIndex === index ? {...item,state} : item));
+    try { localStorage.setItem(topicStorageKey(),JSON.stringify(updated)); }
+    catch {
+      topicNotice = "Změnu se nepodařilo uložit v prohlížeči.";
+      renderStudy();
+      return;
+    }
+    practiceTopics = updated;
+    addingTopic = false;
+    editingTopic = null;
+    topicNotice = state === "active" ? "Téma je zpátky v seznamu Moje témata." :
+      state === "hidden" ? "Téma najdeš ve Skrytých tématech." : "Téma i jeho chat můžeš obnovit z Koše.";
+    renderStudy();
+    root.querySelector('[data-topic-view="' + topicView + '"]')?.focus({preventScroll:true});
   }
   root.addEventListener("contextmenu",event=>{
     const card = event.target.closest("[data-topic]");
@@ -1563,6 +1600,20 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (action === "prev-slide") { moveSlide(slide - 1); return; }
     if (action === "next-slide") { moveSlide(slide + 1); return; }
     const selection = target.dataset;
+    if (selection.topicView !== undefined) {
+      topicView = selection.topicView;
+      topicNotice = "";
+      addingTopic = false;
+      editingTopic = null;
+      renderStudy();
+      root.querySelector('[data-topic-view="' + topicView + '"]')?.focus({preventScroll:true});
+      return;
+    }
+    if (selection.restoreTopic !== undefined) { moveTopic(Number(selection.restoreTopic),"active"); return; }
+    if (topicMenu && (action === "hide-topic" || action === "trash-topic")) {
+      moveTopic(topicMenu.index,action === "hide-topic" ? "hidden" : "trash");
+      return;
+    }
     if (selection.topicMenu !== undefined) {
       if (topicMenu?.trigger === target) { closeTopicMenu(true); return; }
       const rect = target.getBoundingClientRect();
@@ -1596,6 +1647,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (selection.subject !== undefined) {
       addingTopic = false;
       editingTopic = null;
+      topicView = "active";
+      topicNotice = "";
       assessmentError = "";
       subject = Number(selection.subject);
       selectedTopic = -1;

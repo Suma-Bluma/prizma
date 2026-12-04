@@ -47,6 +47,12 @@
 #prizma-navrh .pv-topic-more { position:absolute; top:8px; right:8px; width:42px; height:42px; padding:0; font-size:22px; background:var(--surface); }
 #prizma-navrh .pv-topic-menu { position:fixed; z-index:30; padding:6px; border:1px solid var(--line-strong); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); }
 #prizma-navrh .pv-topic-menu button { width:100%; }
+#prizma-navrh .pv-topic-menu { display:grid; gap:4px; }
+#prizma-navrh .pv-topic-menu button { text-align:left; }
+#prizma-navrh [data-topic-view][aria-pressed="true"] { border-color:var(--edge); background:var(--lift); }
+#prizma-navrh .pv-topic-rows { margin:0; padding:0; list-style:none; display:grid; gap:8px; }
+#prizma-navrh .pv-topic-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px; padding:10px 14px; border:1px solid var(--line); background:var(--surface); border-radius:12px; }
+#prizma-navrh .pv-topic-row strong { overflow-wrap:anywhere; min-width:0; }
 #prizma-navrh[data-text-size="large"] .pv-thread { font-size:17px; }
 #prizma-navrh[data-text-size="large"] .pv-composer textarea { font-size:17px; }
 #prizma-navrh[data-density="compact"] .pv-thread { gap:9px; }
