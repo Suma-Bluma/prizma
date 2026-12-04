@@ -20,7 +20,7 @@
         <button id="pv-sound" type="button" aria-pressed="true" aria-label="Zvukové efekty">Zvuk zapnutý</button>
         <button id="pv-theme" class="pv-square" type="button" aria-label="Zapnout světlý režim"><i data-lucide="sun" aria-hidden="true"></i></button>
         <button id="pv-intro-login" type="button" data-action="intro-login">Přihlásit se</button>
-        <button id="pv-intro-register" class="pv-sign-in" type="button" data-action="intro-register">Zaregistrovat se</button>
+        <button id="pv-intro-register" class="pv-sign-in" type="button" data-action="start-ai">Jak začít</button>
       </div>
     </header>
     <div id="pv-study" class="pv-layout" hidden>
@@ -35,7 +35,7 @@
         <div class="pv-nav pv-subjects" id="pv-subjects"></div>
         <div class="pv-nav pv-account">
           <button data-mode="profile" aria-pressed="false"><i data-lucide="user-round" aria-hidden="true"></i> Profil &amp; XP</button>
-          <button data-view="access"><i data-lucide="settings" aria-hidden="true"></i> Nastavení účtu</button>
+          <button data-view="access"><i data-lucide="settings" aria-hidden="true"></i> Nastavení a AI</button>
         </div>
       </aside>
       <main class="pv-main" id="pv-main"></main>
@@ -456,7 +456,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   let mode = "learn", subject = 0, selectedTopic = -1;
   let subjectChat = false, topicListScroll = 0;
   let slide = 0, access = "login", test = "idle", format = "A/B/C/D";
-  let session = {account:null,connected:false}, guideStep = 0, accessBusy = false;
+  let session = {account:null,connected:false,cloud:null}, guideStep = 0, accessBusy = false;
   const practiceRuns = new Map(), testResults = new Map();
   let exam;
   const conversations = new Map();
@@ -704,7 +704,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '<button type="submit" class="pv-primary"' + (sending ? " disabled" : "") + '>' +
       (sending ? "Čekám na odpověď…" : "Odeslat" + icon("arrow-up")) + '</button></form>' +
       '<p class="pv-form-message" role="status" data-error="true">' + htmlText(chatErrors.get(key)?.message || "") + '</p>' +
-      (chatErrors.get(key)?.unavailable ? actions(button("chat-local","Přepnout na Ollamu"),'<button type="button" data-mode="practice">Pokračovat procvičováním</button>') : "") +
+      (chatErrors.get(key) ? actions(button("start-ai","Změnit možnosti AI"),'<button type="button" data-mode="practice">Pokračovat procvičováním</button>') : "") +
       '</div></section>';
   }
   function renderStudy() {
@@ -768,11 +768,11 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   }
   function show(view) {
     if (view === "study" && !session.account) view = "intro";
-    if (view === "study" && !session.connected && !localAI) { access = "key"; view = "access"; }
+    if (view === "study" && !provider) { access = "start"; view = "access"; }
     const entering = byId(view).hidden;
     ["study","intro","access"].forEach(name => { byId(name).hidden = name !== view; });
     byId("connected").hidden = view !== "study";
-    byId("connected").innerHTML = '<i aria-hidden="true"></i> ' + (localAI ? "Místní AI" : "Klíč připojen");
+    byId("connected").innerHTML = '<i aria-hidden="true"></i> ' + (providerLabels[provider] || "");
     byId("intro-login").hidden = view !== "intro" || Boolean(session.account);
     byId("intro-register").hidden = byId("intro-login").hidden;
     if (view === "access") renderAccess();
@@ -798,11 +798,53 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   }
   const accessMessage = '<p id="pv-access-message" class="pv-form-message" role="status"></p>';
   const OLLAMA_MODEL = "qwen2.5:3b";
-  let localAI = false;
-  try { localAI = localStorage.getItem("prizma-local-ai") === "on"; } catch {}
-  function setLocalAI(enabled) {
-    localAI = enabled;
-    try { localStorage.setItem("prizma-local-ai",enabled ? "on" : "off"); } catch {}
+  const providerLabels = {cloud:"Qwen · Cloudflare",browser:"AI v prohlížeči",ollama:"Místní Ollama",legacy:"Hack Club AI",study:"Studium"};
+  let provider = "", nextAfterLogin = "";
+  let browserModule;
+  try {
+    const saved = localStorage.getItem("prizma-ai-rezim");
+    if (Object.hasOwn(providerLabels,saved)) provider = saved;
+    else if (localStorage.getItem("prizma-local-ai") === "on") provider = "ollama";
+  } catch {}
+  function setProvider(value) {
+    provider = value;
+    try { localStorage.setItem("prizma-ai-rezim",value); localStorage.removeItem("prizma-local-ai"); } catch {}
+    chatErrors.clear();
+    renderStudy();
+    show("study");
+  }
+  async function loadBrowserModule() {
+    return browserModule ||= await import("./ai-prohlizec.js");
+  }
+  function renderAIStart() {
+    return '<p class="pv-kicker">Začínáme</p><h1>Jak chceš používat AI?</h1>' +
+      '<p class="pv-detail">Pro obě možnosti stačí účet v Prizmě. Placené předplatné jiného chatu se sem nepřenáší a pro Prizmu ho nepotřebuješ.</p>' +
+      '<div class="pv-ai-options"><article><div class="pv-ai-icon" aria-hidden="true">☁</div><h2>Qwen přes Cloudflare</h2>' +
+      '<p>Pro mobil i počítač. Vyber ho, když chceš začít hned nebo řešíš delší a složitější úlohy.</p>' +
+      '<ul><li>Bez instalace a vlastního API klíče</li><li>Potřebuje internet a má denní limit zpráv</li><li>Text chatu se posílá ke zpracování na Cloudflare</li></ul>' +
+      button("guide-cloud","Nastavit Qwen",true) + '</article><article><div class="pv-ai-icon" aria-hidden="true">▣</div><h2>AI v prohlížeči</h2>' +
+      '<p>Zvol ji, když chceš mít zprávy na svém zařízení. Hodí se hlavně na kratší otázky a opakování.</p>' +
+      '<ul><li>Součást Prizmy přímo v kartě</li><li>Vyžaduje WebGPU, místo a jednorázové stažení modelu</li><li>Dostupnost závisí na zařízení a prohlížeči</li></ul>' +
+      button("guide-browser","Nastavit AI v prohlížeči") + '</article></div>' +
+      actions(session.account ? button("only-study","Studovat bez AI") : button("intro-back","Zpět k představení"),
+        session.account ? button("account-settings","Další nastavení") : "");
+  }
+  function renderAIGuide(isCloud) {
+    const steps = isCloud ? [
+      "Přihlas se do Prizmy nebo si vytvoř účet. Na druhém zařízení použij stejný účet.",
+      "Zapni Qwen. Prizma pošle zkušební otázku. Při dalším psaní se Cloudflare posílá i několik předchozích zpráv z otevřeného chatu.",
+      "Otevři téma a napiš třeba „Vysvětli mi zlomky na jednom příkladu“."
+    ] : [
+      "Otevři Prizmu v běžném aktualizovaném prohlížeči. Tlačítko níže ověří, jestli má zařízení dostupné WebGPU.",
+      "Přihlas se a nech stáhnout model. První spuštění může trvat několik minut. Vyhraď si aspoň 2 GB volného místa a použij Wi-Fi.",
+      "Po ověření otevři téma a napiš otázku. Na dalším zařízení se model připravuje zvlášť."
+    ];
+    const status = isCloud && session.cloud === false ? '<p class="pv-form-message" data-error="true">Qwen zatím není v tomto nasazení připojený.</p>' : "";
+    return '<p class="pv-kicker">Návod</p><h1>' + (isCloud ? "Qwen přes Cloudflare" : "AI v prohlížeči") + '</h1>' +
+      '<ol class="pv-ai-steps">' + steps.map(step=>'<li>' + htmlText(step) + '</li>').join("") + '</ol>' + status + accessMessage +
+      actions(button(isCloud ? "enable-cloud" : "enable-browser",session.account ?
+        (isCloud ? "Ověřit a zapnout Qwen" : "Ověřit zařízení a stáhnout model") : "Přihlásit se a pokračovat",true),
+        session.account ? "" : button("ai-register","Vytvořit účet"),button("start-ai","Zpět k výběru"));
   }
   async function ollamaChat(messages, topic) {
     let response;
@@ -824,6 +866,11 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   }
   function renderAccess() {
     const content = byId("access-content");
+    if (access === "start") { content.innerHTML = renderAIStart(); return; }
+    if (access === "cloud-guide" || access === "browser-guide") {
+      content.innerHTML = renderAIGuide(access === "cloud-guide");
+      return;
+    }
     if (!session.account) {
       const registering = access === "register";
       const title = registering ? "Zaregistrovat se" : "Přihlásit se";
@@ -848,11 +895,11 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
         actions(button("ollama-test","Ověřit a zapnout Ollamu",true),button("account-settings","Zpět"));
       return;
     }
-    if (access === "settings" && (session.connected || localAI)) {
+    if (access === "settings") {
       content.innerHTML = '<h1>Nastavení účtu</h1><p>Přihlášený účet <strong>' + htmlText(session.account.name) +
-        '</strong></p><p class="pv-detail">' + (localAI ? "Chat používá Ollamu v tomto zařízení." : "Klíč Hack Club AI je připojený.") + '</p>' + accessMessage +
-        actions(button("study-back","Zpět do studia",true),button("chat-local","Nastavit Ollamu"),
-          localAI && session.connected ? button("chat-cloud","Použít Hack Club AI") : "",
+        '</strong></p><p class="pv-detail">Režim na tomto zařízení: ' + (providerLabels[provider] || "Dosud nevybraný") + '</p>' + accessMessage +
+        actions(button("study-back","Zpět do studia",true),button("start-ai","Změnit možnosti AI"),button("chat-local","Nastavit Ollamu"),
+          session.connected ? button("chat-cloud","Použít uložený klíč Hack Club AI") : "",
           button("replace-key",session.connected ? "Vyměnit klíč" : "Připojit klíč Hack Club AI"),
           session.connected ? button("remove-key","Odebrat klíč") : "",button("logout","Odhlásit se"));
       return;
@@ -867,7 +914,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       : accessMessage + actions(button("guide-next","Další krok",true),guideStep ? button("guide-prev","Zpět") : "",button("guide-skip","Už mám klíč"));
     content.innerHTML = '<p class="pv-kicker">Bezplatný klíč Hack Club AI · krok ' + (guideStep + 1) + ' ze ' + guide.length +
       '</p><h1>' + htmlText(step.title) + '</h1><ol class="pv-step-list">' + steps + '</ol>' + step.content + renderGuideFigure(guideStep) + prompt +
-      actions(button("chat-local","Použít Ollamu na tomto počítači"),session.connected || localAI ? button("account-settings","Zpět do nastavení") : "",button("logout","Odhlásit se"));
+      actions(button("start-ai","Změnit možnosti AI"),button("account-settings","Zpět do nastavení"),button("logout","Odhlásit se"));
   }
   async function api(path, body) {
     const response = await fetch("./api/" + path,body === undefined ? {cache:"no-store"} : {
@@ -894,6 +941,9 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     try {
       session = await api(action,data);
       if (action === "logout") {
+        nextAfterLogin = "";
+        provider = "";
+        try { localStorage.removeItem("prizma-ai-rezim"); localStorage.removeItem("prizma-local-ai"); } catch {}
         conversations.clear();
         drafts.clear();
         chatErrors.clear();
@@ -904,8 +954,13 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
         show("intro");
       } else {
         guideStep = 0;
-        if (session.connected || localAI) show("study");
-        else { access = "key"; show("access"); }
+        if (nextAfterLogin) {
+          access = nextAfterLogin;
+          nextAfterLogin = "";
+          show("access");
+        } else if (action === "key") setProvider("legacy");
+        else if (action === "key/remove" && provider === "legacy") setProvider("");
+        else show("study");
       }
     } catch (error) {
       setAccessMessage(error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu a zkus to znovu." : error.message,true);
@@ -1046,7 +1101,18 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     pendingMessages.add(key);
     renderStudy();
     try {
-      const {answer} = await (localAI ? ollamaChat(messages,topic) : api("chat",{messages,topic}));
+      let result;
+      if (provider === "study") throw new Error("Studuješ bez AI. Pro volné otázky vyber Qwen nebo AI v prohlížeči.");
+      if (provider === "ollama") result = await ollamaChat(messages,topic);
+      else if (provider === "browser") {
+        try {
+          const local = await loadBrowserModule();
+          result = await local.browserChat(messages,topic,percent=>{
+            if (threadKey() === key) updateDownload(root.querySelector(".pv-compose-dock [role=status]"),percent);
+          });
+        } catch { throw new Error("Místní AI se nepodařilo spustit nebo dokončit odpověď. Zkus kratší dotaz, zkontroluj WebGPU a volné místo nebo přepni na Qwen."); }
+      } else result = await api("chat",{messages,topic,provider});
+      const {answer} = result;
       if (session.account?.name !== identity) return;
       pendingMessages.delete(key);
       if (mode === "learn" && threadKey() === key && byId("composer")) addMessage(question,answer,drafts.get(key) === question);
@@ -1056,8 +1122,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       }
     } catch (error) {
       if (session.account?.name === identity) chatErrors.set(key,{
-        message:error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message,
-        unavailable:!localAI && error.status >= 500
+        message:error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message
       });
     } finally {
       pendingMessages.delete(key);
@@ -1087,6 +1152,35 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     byId("practice-format").focus({preventScroll:true});
     sound("navigate");
   });
+  function updateDownload(status, percent) {
+    if (!status || !Number.isFinite(percent)) return;
+    status.dataset.error = "false";
+    status.textContent = "Připravuji místní model… " + Math.max(0,Math.min(100,percent)) + " %";
+  }
+  async function enableAI(target, cloud) {
+    target.disabled = true;
+    try {
+      const messages = [{role:"user",content:"Kolik je 2 plus 2? Odpověz číslem."}];
+      setAccessMessage(cloud ? "Ověřuji odpověď Qwenu…" : "Kontroluji podporu WebGPU…");
+      if (cloud) await api("chat",{provider:"cloud",messages,topic:"Ověření připojení"});
+      else {
+        const local = await loadBrowserModule();
+        if (!await local.checkDevice()) {
+          setAccessMessage("Zařízení nemá dostupné WebGPU. Vyber Qwen přes Cloudflare.",true);
+          return;
+        }
+        setAccessMessage("Stahuji místní model. Tuto kartu nech otevřenou.");
+        await local.browserChat(messages,"Ověření zařízení",percent=>{
+          if (target.isConnected) updateDownload(byId("access-message"),percent);
+        });
+      }
+      if (target.isConnected) setProvider(cloud ? "cloud" : "browser");
+    } catch (error) {
+      if (target.isConnected) setAccessMessage(cloud && error.status ? error.message :
+        cloud ? "Spojení se serverem se nepodařilo." :
+          "Místní model se nepodařilo připravit. Zkontroluj připojení, volné místo a zkus to znovu nebo vyber Qwen.",true);
+    } finally { target.disabled = false; }
+  }
   root.addEventListener("click", async event => {
     const target = event.target.closest("button");
     if (!target) return;
@@ -1114,7 +1208,22 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       show("access");
       return;
     }
-    if (action === "intro-back") { show("intro"); return; }
+    if (action === "intro-back") { nextAfterLogin = ""; show("intro"); return; }
+    if (["start-ai","guide-cloud","guide-browser"].includes(action)) {
+      access = {"start-ai":"start","guide-cloud":"cloud-guide","guide-browser":"browser-guide"}[action];
+      show("access");
+      enter(byId("access-content"));
+      return;
+    }
+    if (["enable-cloud","enable-browser","ai-register"].includes(action)) {
+      if (!session.account) {
+        nextAfterLogin = access;
+        access = action === "ai-register" ? "register" : "login";
+        renderAccess();
+      } else if (action !== "ai-register") await enableAI(target,action === "enable-cloud");
+      return;
+    }
+    if (action === "only-study") { setProvider("study"); return; }
     if (action === "guide-next" || action === "guide-prev" || action === "guide-skip") {
       guideStep = action === "guide-skip" ? guide.length - 1 : Math.max(0,Math.min(guide.length - 1,guideStep + (action === "guide-next" ? 1 : -1)));
       renderAccess();
@@ -1123,17 +1232,14 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     }
     if (action === "replace-key") { access = "key"; guideStep = 0; renderAccess(); return; }
     if (action === "chat-local") { access = "local"; show("access"); enter(byId("access-content")); return; }
-    if (action === "chat-cloud") { setLocalAI(false); chatErrors.clear(); renderStudy(); show("study"); return; }
+    if (action === "chat-cloud") { setProvider("legacy"); return; }
     if (action === "ollama-test") {
       target.disabled = true;
       setAccessMessage("Ověřuji odpověď místního modelu…");
       try {
         await ollamaChat([{role:"user",content:"Odpověz jediným slovem: ano."}],"Ověření připojení");
         if (!target.isConnected) return;
-        setLocalAI(true);
-        chatErrors.clear();
-        renderStudy();
-        show("study");
+        setProvider("ollama");
       } catch (error) {
         if (target.isConnected) setAccessMessage(error.message,true);
       } finally { target.disabled = false; }

@@ -3,6 +3,7 @@ const SESSION_SECONDS = 14 * 24 * 60 * 60;
 const PROVIDER = "https://ai.hackclub.com/proxy/v1/";
 const PRIMARY_MODEL = "qwen/qwen3-32b";
 const BACKUP_MODEL = "google/gemini-2.5-flash-lite";
+const CLOUDFLARE_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const unb64 = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
@@ -85,9 +86,9 @@ async function accountFor(request, env) {
 }
 
 async function publicAccount(env, account) {
-  if (!account) return {account:null, connected:false};
+  if (!account) return {account:null, connected:false, cloud:Boolean(env.PRIZMA_AI)};
   const row = await env.PRIZMA_VAULT.prepare("SELECT account_id FROM provider_keys WHERE account_id=?").bind(account.id).first();
-  return {account:{name:account.username}, connected:Boolean(row)};
+  return {account:{name:account.username}, connected:Boolean(row), cloud:Boolean(env.PRIZMA_AI)};
 }
 
 async function auth(request, env, body, register) {
@@ -150,7 +151,33 @@ async function keyConnection(env, account, body) {
   const encrypted = await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(account.id)},vaultKey,encoder.encode(key));
   await env.PRIZMA_VAULT.prepare(`INSERT INTO provider_keys VALUES (?,?,?) ON CONFLICT(account_id)
     DO UPDATE SET iv=excluded.iv,ciphertext=excluded.ciphertext`).bind(account.id,b64(iv),b64(encrypted)).run();
-  return json({account:{name:account.username},connected:true});
+  return json({account:{name:account.username},connected:true,cloud:Boolean(env.PRIZMA_AI)});
+}
+
+async function cloudChat(env, account, messages) {
+  if (!env.PRIZMA_AI) return failure("Qwen na Cloudflare zatím není připojený. Zkus AI v prohlížeči.",503);
+  const untilMidnight = 86400 - now() % 86400;
+  if (!await checkLimit(env,"qwen-account:"+account.id,30,untilMidnight)) {
+    return failure("Vyčerpal jsi denní počet zpráv pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
+  }
+  if (!await checkLimit(env,"qwen-total",60,untilMidnight)) {
+    return failure("Prizma vyčerpala dnešní limit pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
+  }
+  try {
+    const result = await env.PRIZMA_AI.run(CLOUDFLARE_MODEL,{
+      messages,max_tokens:850,temperature:0.35,chat_template_kwargs:{enable_thinking:false}
+    });
+    const content = result?.choices?.[0]?.message?.content ?? result?.response;
+    const answer = typeof content === "string" ? content.replace(/<think>[\s\S]*?<\/think>/gi,"").trim() : "";
+    return answer && !answer.startsWith("<think>") ? json({answer}) :
+      failure("Qwen vrátil prázdnou odpověď. Zkus otázku zkrátit nebo přepni na AI v prohlížeči.",502);
+  } catch (error) {
+    console.warn("Prizma AI · Cloudflare",error.name);
+    if (/quota|limit|3036|429/i.test(String(error.message))) {
+      return failure("Cloudflare hlásí vyčerpanou kvótu. Můžeš přepnout na AI v prohlížeči.",429);
+    }
+    return failure("Qwen teď neodpověděl. Rozepsaná zpráva zůstala v chatu.",502);
+  }
 }
 
 async function chat(env, account, body) {
@@ -160,19 +187,20 @@ async function chat(env, account, body) {
       body.messages.at(-1).role !== "user") {
     return failure("Pošli zprávu dlouhou nejvýše 1 600 znaků.",400);
   }
-  const record = await env.PRIZMA_VAULT.prepare("SELECT iv,ciphertext FROM provider_keys WHERE account_id=?").bind(account.id).first();
-  if (!record) return failure("Nejdřív si v nastavení připoj API klíč.",409);
   if (!await checkLimit(env,"chat:"+account.id,18,60)) return failure("Zprávy přicházejí příliš rychle. Chvíli počkej.",429);
-  const vaultKey = await deriveSecret(env.PRIZMA_ROOT_SECRET,"provider-vault",{name:"AES-GCM",length:256},["decrypt"]);
-  const bytes = await crypto.subtle.decrypt({
-    name:"AES-GCM",iv:unb64(record.iv),additionalData:encoder.encode(account.id)
-  },vaultKey,unb64(record.ciphertext));
   const context = typeof body.topic === "string" ? body.topic.slice(0,250) : "";
   const system = "Pomáháš žákovi 9. třídy s učením. Piš česky, srozumitelně a přiměřeně věku. " +
     "Vysvětluj postup a případně přidej příklad. Nevymýšlej si osobní výsledky ani předchozí znalosti žáka. " +
     "Téma konverzace (pouze kontext): " + context;
-  const headers = {Authorization:"Bearer "+new TextDecoder().decode(bytes),"Content-Type":"application/json"};
   const messages = [{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))];
+  if (body.provider === "cloud") return cloudChat(env,account,messages);
+  const record = await env.PRIZMA_VAULT.prepare("SELECT iv,ciphertext FROM provider_keys WHERE account_id=?").bind(account.id).first();
+  if (!record) return failure("Nejdřív si v nastavení připoj API klíč.",409);
+  const vaultKey = await deriveSecret(env.PRIZMA_ROOT_SECRET,"provider-vault",{name:"AES-GCM",length:256},["decrypt"]);
+  const bytes = await crypto.subtle.decrypt({
+    name:"AES-GCM",iv:unb64(record.iv),additionalData:encoder.encode(account.id)
+  },vaultKey,unb64(record.ciphertext));
+  const headers = {Authorization:"Bearer "+new TextDecoder().decode(bytes),"Content-Type":"application/json"};
   async function requestCompletion(model) {
     try {
       const response = await fetch(PROVIDER+"chat/completions",{
@@ -219,13 +247,13 @@ export default {
       const account = await accountFor(request,env);
       if (url.pathname === "/api/logout") {
         if (account) await env.PRIZMA_ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash=?").bind(account.token_hash).run();
-        return json({account:null,connected:false},200,cookie("",0));
+        return json({account:null,connected:false,cloud:Boolean(env.PRIZMA_AI)},200,cookie("",0));
       }
       if (!account) return failure("Nejdřív se přihlas do Prizmy.",401);
       if (url.pathname === "/api/key") return await keyConnection(env,account,body);
       if (url.pathname === "/api/key/remove") {
         await env.PRIZMA_VAULT.prepare("DELETE FROM provider_keys WHERE account_id=?").bind(account.id).run();
-        return json({account:{name:account.username},connected:false});
+        return json({account:{name:account.username},connected:false,cloud:Boolean(env.PRIZMA_AI)});
       }
       if (url.pathname === "/api/chat") return await chat(env,account,body);
       return failure("Tato stránka neexistuje.",404);

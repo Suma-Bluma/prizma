@@ -50,6 +50,13 @@
 #prizma-navrh .pv-confetti span:nth-child(3n) { width: 7px; height: 7px; border-radius: 50%; }
 #prizma-navrh .pv-ollama-instructions { padding-left: 22px; display: grid; gap: 12px; }
 #prizma-navrh .pv-ollama-instructions code { display: block; overflow-wrap: anywhere; padding: 8px; border-radius: 8px; background: var(--well); }
+#prizma-navrh .pv-access-card:has(.pv-ai-options) { width: min(100%, 840px); }
+#prizma-navrh .pv-ai-options { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 245px),1fr)); gap:14px; }
+#prizma-navrh .pv-ai-options article { display:grid; align-content:start; grid-template-rows:auto auto auto 1fr auto; gap:11px; border:1px solid var(--line); background:var(--well); padding:clamp(16px,3vw,26px); border-radius:18px; }
+#prizma-navrh .pv-ai-options article h2 { font-size:clamp(18px,3vw,24px); }
+#prizma-navrh .pv-ai-options article ul, #prizma-navrh .pv-ai-steps { margin:0; display:grid; gap:9px; padding-left:20px; color:var(--dim); }
+#prizma-navrh .pv-ai-icon { width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--lift);color:var(--fg); }
+#prizma-navrh .pv-ai-steps li { padding:6px; }
 @media (max-width: 510px) {
   #prizma-navrh .pv-question fieldset { grid-template-columns: minmax(0, 1fr); }
 }
