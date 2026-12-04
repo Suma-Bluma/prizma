@@ -51,7 +51,7 @@ async function checkLimit(env, scope, limit, seconds) {
   return row.hits <= limit;
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 26000) {
   const reader = request.body?.getReader();
   if (!reader || !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return null;
   const chunks = [];
@@ -61,7 +61,7 @@ async function readJson(request) {
       const {value, done} = await reader.read();
       if (done) break;
       length += value.byteLength;
-      if (length > 26000) {
+      if (length > maxBytes) {
         await reader.cancel();
         return null;
       }
@@ -154,7 +154,7 @@ async function keyConnection(env, account, body) {
   return json({account:{name:account.username},connected:true,cloud:Boolean(env.PRIZMA_AI)});
 }
 
-async function cloudChat(env, account, messages, reviewDraft) {
+async function cloudChat(env, account, messages, reviewDraft, image) {
   if (!env.PRIZMA_AI) return failure("Qwen na Cloudflare zatím není připojený. Zkus AI v prohlížeči.",503);
   const untilMidnight = 86400 - now() % 86400;
   if (!await checkLimit(env,"qwen-account:"+account.id,20,untilMidnight)) {
@@ -173,8 +173,15 @@ async function cloudChat(env, account, messages, reviewDraft) {
     "Vrať pouze výsledek pro žáka, bez interních úvah." : messages[0].content;
   const input = reviewDraft ? [{role:"system",content:system},{role:"user",content:JSON.stringify({kontext:recent,návrh:reviewDraft})}] :
     [messages[0],...recent];
+  if (image) {
+    const last = input.at(-1);
+    last.content = [
+      {type:"text",text:last.content + "\nPřečti přiloženou fotku. Pokud něco není čitelné, řekni to."},
+      {type:"image_url",image_url:{url:image}}
+    ];
+  }
   try {
-    const result = await env.PRIZMA_AI.run(CLOUDFLARE_MODEL,{
+    const result = await env.PRIZMA_AI.run(image ? "@cf/qwen/qwen3.8-27b" : CLOUDFLARE_MODEL,{
       messages:input,max_tokens:600,temperature:reviewDraft ? 0.1 : 0.35
     });
     const content = result?.choices?.[0]?.message?.content ?? result?.response;
@@ -217,7 +224,11 @@ async function chat(env, account, body) {
         (typeof body.reviewDraft !== "string" || !body.reviewDraft.trim() || body.reviewDraft.length > 6000)) {
       return failure("Návrh odpovědi pro kontrolu je neplatný.",400);
     }
-    return cloudChat(env,account,messages,body.reviewDraft);
+    if (body.image !== undefined && (typeof body.image !== "string" || body.image.length > 700000 ||
+      !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(body.image))) {
+      return failure("Fotku se nepodařilo načíst. Vyber jiný obrázek.",400);
+    }
+    return cloudChat(env,account,messages,body.reviewDraft,body.image);
   }
   const record = await env.PRIZMA_VAULT.prepare("SELECT iv,ciphertext FROM provider_keys WHERE account_id=?").bind(account.id).first();
   if (!record) return failure("Nejdřív si v nastavení připoj API klíč.",409);
@@ -264,7 +275,7 @@ export default {
       }
       if (request.method !== "POST") return failure("Tato akce není dostupná.",405);
       if (request.headers.get("Origin") !== url.origin) return failure("Požadavek musí přijít přímo z Prizmy.",403);
-      const body = await readJson(request);
+      const body = await readJson(request,url.pathname === "/api/chat" ? 730000 : 26000);
       if (!body) return failure("Požadavek má neplatný formát.",400);
       if (url.pathname === "/api/register" || url.pathname === "/api/login") {
         return await auth(request,env,body,url.pathname === "/api/register");

@@ -80,6 +80,7 @@
   display:block; margin-top:9px; color:var(--dim); font-size:12px; font-weight:700; white-space:normal;
 }
 #prizma-navrh .pv-review-note[data-complete="true"] { color:var(--good); }
+#prizma-navrh .pv-photo-preview { width:65px; height:48px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
 #prizma-navrh[data-motion="quiet"] .pv-thinking-highlight { transition:none; }
 #prizma-navrh[data-motion="quiet"] .pv-waiting[data-phase="review"]::after { animation:none; transform:none; }
 @media(prefers-reduced-motion:reduce) {

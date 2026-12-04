@@ -480,6 +480,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   const conversations = new Map();
   const drafts = new Map();
   const pendingMessages = new Map();
+  const photoAttachments = new Map();
   let thinkingMode = "normal";
   try { if (localStorage.getItem("prizma-premysleni") === "extra") thinkingMode = "extra"; } catch {}
   const chatErrors = new Map();
@@ -901,6 +902,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const key = threadKey();
     const messages = conversations.get(key) || [];
     const pending = pendingMessages.get(key);
+    const photo = photoAttachments.get(key);
     const waiting = pending ? '<p class="pv-message-own">' + htmlText(pending.question) + '</p>' + renderPending(pending) : "";
     return '<header class="pv-topic-header">' + actions(button("back-topics","‹ Zpět na témata"),
       topic ? button("topic-test","Test z tohoto tématu") : "") +
@@ -911,7 +913,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
       '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600"' +
       (pending ? " readonly" : "") + '>' + htmlText(pending ? "" : drafts.get(key) || "") + '</textarea>' +
-      (pending ? "" : button("photo", icon("paperclip") + "Přiložit fotku")) +
+      (pending ? "" : provider === "cloud" ?
+        '<input type="file" id="pv-photo-file" accept="image/*" hidden>' +
+        button("photo", icon("paperclip") + "Přiložit fotku") +
+        (photo ? '<img class="pv-photo-preview" alt="Přiložená fotka" src="' + photo + '">' + button("remove-photo","Odebrat fotku") : "") : "") +
       (provider === "cloud" ? renderThinkingMode() : "") +
       '<button type="submit" class="pv-primary"' + (pending ? " disabled" : "") + '>Odeslat' + icon("arrow-up") + '</button></form>' +
       '<p class="pv-form-message" role="status" data-error="true">' + htmlText(chatErrors.get(key)?.message || "") + '</p>' +
@@ -1172,6 +1177,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       if (action === "login" || action === "register") loadTopics();
       if (action === "logout") {
         pendingMessages.clear();
+        photoAttachments.clear();
         topicQuestions.clear();
         assessmentRequest = undefined;
         assessmentError = "";
@@ -1419,14 +1425,15 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       return;
     }
     const key = threadKey();
-    const question = byId("draft").value.trim();
+    const image = photoAttachments.get(key);
+    const question = byId("draft").value.trim() || (image ? "Přečti fotku a pomoz mi se zadáním." : "");
     if (!question || pendingMessages.has(key)) return;
     chatErrors.delete(key);
-    if (/dopl[nň]|dopl[nň]ova[cč]ku/i.test(question)) {
+    if (!image && /dopl[nň]|dopl[nň]ova[cč]ku/i.test(question)) {
       const exercise = newFill();
       if (exercise) { addMessage(question,"Doplňovačka k tématu.",true,exercise); return; }
     }
-    const savedAnswer = localStudyAnswer(question);
+    const savedAnswer = image ? null : localStudyAnswer(question);
     if (savedAnswer) { addMessage(question,savedAnswer); return; }
     const identity = session.account?.name;
     const messages = (conversations.get(key) || []).slice(-4).flatMap(({question,answer}) => [
@@ -1444,7 +1451,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     enter(indicator);
     indicator.scrollIntoView({block:"nearest"});
     try {
-      let {answer} = pending.extra ? await api("chat",{messages,topic,provider:"cloud"},AbortSignal.timeout(24000)) :
+      let {answer} = pending.extra || image ? await api("chat",{messages,topic,provider:"cloud",image},AbortSignal.timeout(24000)) :
         await requestStudyAnswer(messages,topic,pending.provider,percent=>{
         if (threadKey() === key) updateDownload(root.querySelector(".pv-compose-dock [role=status]"),percent);
       });
@@ -1459,7 +1466,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
           if (waiting) waiting.querySelector("strong").textContent = "Qwen kontroluje odpověď…";
         }
         try {
-          const checked = await api("chat",{messages,topic,provider:"cloud",reviewDraft:answer},AbortSignal.timeout(9000));
+          const checked = await api("chat",{messages,topic,provider:"cloud",reviewDraft:answer,image},AbortSignal.timeout(9000));
           if (typeof checked.answer === "string" && checked.answer.trim()) {
             answer = checked.answer;
             review = "done";
@@ -1468,6 +1475,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       }
       if (session.account?.name !== identity || pendingMessages.get(key) !== pending) return;
       pendingMessages.delete(key);
+      if (image) photoAttachments.delete(key);
       if (mode === "learn" && threadKey() === key && byId("composer")) addMessage(question,answer,drafts.get(key) === question,undefined,review);
       else {
         conversations.set(key,[...(conversations.get(key) || []),{question,answer,review}]);
@@ -1505,7 +1513,36 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       moveSlide(slide + (event.key === "ArrowLeft" ? -1 : 1));
     }
   });
-  root.addEventListener("change", event => {
+  root.addEventListener("change", async event => {
+    if (event.target.id === "pv-photo-file") {
+      const file = event.target.files[0];
+      if (!file) return;
+      const key = threadKey(), account = session.account;
+      try {
+        if (file.size > 20000000) throw new Error();
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+        canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+        const context = canvas.getContext("2d",{alpha:false});
+        context.fillStyle = "#fff";
+        context.fillRect(0,0,canvas.width,canvas.height);
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        bitmap.close();
+        let photo = canvas.toDataURL("image/jpeg",.78);
+        if (photo.length > 700000) photo = canvas.toDataURL("image/jpeg",.55);
+        if (photo.length > 700000) throw new Error();
+        if (session.account !== account) return;
+        photoAttachments.set(key,photo);
+        chatErrors.delete(key);
+      } catch {
+        if (session.account !== account) return;
+        chatErrors.set(key,{message:"Fotku se nepodařilo otevřít. Zkus menší soubor ve formátu JPEG nebo PNG."});
+      }
+      if (key === threadKey() && mode === "learn") renderStudy();
+      return;
+    }
     if (event.target.dataset.preference) {
       const field = event.target.dataset.preference;
       const options = preferenceFields.find(([name])=>name===field)?.[2];
@@ -1732,7 +1769,12 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (action === "subject-chat") { topicListScroll = window.scrollY; subjectChat = true; }
     if (action === "back-topics") { selectedTopic = -1; subjectChat = false; test = "idle"; }
     if (action === "photo") {
-      addMessage("Ukázková fotografie zadání", "Nejdřív si označ, co máš zjistit. Potom můžeme projít první krok.", false);
+      byId("photo-file")?.click();
+      return;
+    }
+    if (action === "remove-photo") {
+      photoAttachments.delete(threadKey());
+      renderStudy();
       return;
     }
     if (action === "practice-hint") practiceRun().message = questions()[practiceRun().index][4];
