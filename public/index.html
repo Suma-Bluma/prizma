@@ -836,7 +836,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       "Otevři téma a napiš třeba „Vysvětli mi zlomky na jednom příkladu“."
     ] : [
       "Otevři Prizmu v běžném aktualizovaném prohlížeči. Tlačítko níže ověří, jestli má zařízení dostupné WebGPU.",
-      "Přihlas se a nech stáhnout model. První spuštění může trvat několik minut. Vyhraď si aspoň 2 GB volného místa a použij Wi-Fi.",
+      "Přihlas se a nech stáhnout model (asi 870 MB). První spuštění může trvat několik minut. Vyhraď si aspoň 2 GB volného místa a použij Wi-Fi.",
       "Po ověření otevři téma a napiš otázku. Na dalším zařízení se model připravuje zvlášť."
     ];
     const status = isCloud && session.cloud === false ? '<p class="pv-form-message" data-error="true">Qwen zatím není v tomto nasazení připojený.</p>' : "";
@@ -1178,6 +1178,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     } catch (error) {
       if (target.isConnected) setAccessMessage(cloud && error.status ? error.message :
         cloud ? "Spojení se serverem se nepodařilo." :
+          error.message === "Příprava modelu se zastavila." ? "Stahování nebo načítání se zastavilo. Zkus ověření znovu nebo vyber Qwen." :
           "Místní model se nepodařilo připravit. Zkontroluj připojení, volné místo a zkus to znovu nebo vyber Qwen.",true);
     } finally { target.disabled = false; }
   }

@@ -8,7 +8,7 @@ export async function checkDevice() {
   return Boolean(await navigator.gpu.requestAdapter().catch(() => null));
 }
 
-export function stopBrowserAI() {
+function stopBrowserAI() {
   worker?.terminate();
   worker = undefined;
   enginePromise = undefined;
@@ -21,12 +21,27 @@ async function loadEngine(onProgress) {
   const {CreateWebWorkerMLCEngine} = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js");
   worker = new Worker(new URL("./ai-vlakno.js",import.meta.url),{type:"module"});
   const currentWorker = worker;
-  return new Promise((resolve,reject) => {
-    currentWorker.addEventListener("error",()=>reject(new Error("Asistenta se nepodařilo spustit. Zkus obnovit stránku.")),{once:true});
-    CreateWebWorkerMLCEngine(currentWorker,MODEL,{
-      initProgressCallback: ({progress}) => onProgress(Math.round(progress*100))
-    },{context_window_size:2048}).then(resolve,reject);
-  });
+  let deadline;
+  try {
+    return await new Promise((resolve,reject) => {
+      let lastPercent = -1;
+      const resetDeadline = () => {
+        clearTimeout(deadline);
+        deadline = setTimeout(()=>reject(new Error("Příprava modelu se zastavila.")),120000);
+      };
+      resetDeadline();
+      currentWorker.addEventListener("error",()=>reject(new Error("Asistenta se nepodařilo spustit. Zkus obnovit stránku.")),{once:true});
+      CreateWebWorkerMLCEngine(currentWorker,MODEL,{
+        initProgressCallback: ({progress}) => {
+          const percent = Math.round(progress*100);
+          if (percent === lastPercent) return;
+          lastPercent = percent;
+          resetDeadline();
+          onProgress(percent);
+        }
+      },{context_window_size:2048}).then(resolve,reject);
+    });
+  } finally { clearTimeout(deadline); }
 }
 
 export async function browserChat(messages, topic, onProgress = () => {}) {
