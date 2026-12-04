@@ -861,7 +861,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '</div><p class="pv-detail" id="pv-thinking-detail">' + thinkingDescription() + '</p></div>';
   }
   function thinkingDescription() {
-    return thinkingMode === "extra" ? "Druhý průchod zkontroluje zadání, fakta a výpočty. Čerpá jeden požadavek navíc." : "Přímá odpověď Qwenu.";
+    return thinkingMode === "extra" ? "Druhý průchod zkontroluje zadání, fakta a výpočty. Textové kontroly mají vlastní denní limit." : "Přímá odpověď Qwenu.";
   }
   function renderPending(pending) {
     const label = pending.phase === "review" ? "Qwen kontroluje odpověď…" :

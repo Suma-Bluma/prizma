@@ -157,10 +157,14 @@ async function keyConnection(env, account, body) {
 async function cloudChat(env, account, messages, reviewDraft, image) {
   if (!env.PRIZMA_AI) return failure("Qwen na Cloudflare zatím není připojený. Zkus AI v prohlížeči.",503);
   const untilMidnight = 86400 - now() % 86400;
-  if (!await checkLimit(env,"qwen-account:"+account.id,20,untilMidnight)) {
+  const bucket = image ? "photo" : reviewDraft ? "review" : "text";
+  const [perAccount, shared] = {photo:[3,4],review:[10,12],text:[24,30]}[bucket];
+  if (!await checkLimit(env,"qwen-v2:"+bucket+":account:"+account.id,perAccount,untilMidnight)) {
+    if (image) return failure("Dnešní limit fotek pro tento účet je vyčerpaný. Textový chat můžeš dál používat.",429);
     return failure("Vyčerpal jsi denní počet zpráv pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
   }
-  if (!await checkLimit(env,"qwen-total",24,untilMidnight)) {
+  if (!await checkLimit(env,"qwen-v2:"+bucket+":total",shared,untilMidnight)) {
+    if (image) return failure("Prizma vyčerpala dnešní limit fotek. Zkus textový chat.",429);
     return failure("Prizma vyčerpala dnešní limit pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
   }
   const recent = messages.slice(1).slice(-3).map(({role,content},index,items)=>
