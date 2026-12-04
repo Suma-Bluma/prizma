@@ -1,6 +1,8 @@
 const SESSION = "__Host-prizma";
 const SESSION_SECONDS = 14 * 24 * 60 * 60;
 const PROVIDER = "https://ai.hackclub.com/proxy/v1/";
+const PRIMARY_MODEL = "qwen/qwen3-32b";
+const BACKUP_MODEL = "google/gemini-2.5-flash-lite";
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const unb64 = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
@@ -126,7 +128,7 @@ function providerError(status) {
   if (status === 401) return failure("Hack Club AI klíč nerozpoznal. Zkontroluj, zda je zkopírovaný celý.",422);
   if (status === 403) return failure("Hack Club AI odmítl přístup. Zkontroluj stav účtu a případné ověření identity.",422);
   if (status === 402 || status === 429) return failure("Hack Club AI teď hlásí dosažený limit. Zkus to později.",429);
-  return failure("Hack Club AI je momentálně nedostupný. Zkus to znovu za chvíli.",502);
+  return failure("Hack Club AI teď požadavek nedokončil. Zkus to za chvíli znovu.",502);
 }
 
 async function keyConnection(env, account, body) {
@@ -139,7 +141,9 @@ async function keyConnection(env, account, body) {
   }).catch(()=>null);
   if (!upstream?.ok) return providerError(upstream?.status);
   const stats = await upstream.json().catch(()=>null);
-  if (typeof stats?.totalRequests !== "number") return providerError();
+  if (typeof stats?.totalRequests !== "number") {
+    return failure("Hack Club AI vrátil nečekanou odpověď při ověřování klíče. Zkus ověření později.",502);
+  }
   const vaultKey = await deriveSecret(env.PRIZMA_ROOT_SECRET,"provider-vault",{name:"AES-GCM",length:256},["encrypt"]);
   const iv = randomness(12);
   const encrypted = await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(account.id)},vaultKey,encoder.encode(key));
@@ -166,11 +170,18 @@ async function chat(env, account, body) {
   const system = "Pomáháš žákovi 9. třídy s učením. Piš česky, srozumitelně a přiměřeně věku. " +
     "Vysvětluj postup a případně přidej příklad. Nevymýšlej si osobní výsledky ani předchozí znalosti žáka. " +
     "Téma konverzace (pouze kontext): " + context;
-  const completion = await fetch(PROVIDER+"chat/completions",{
-    method:"POST", headers:{Authorization:"Bearer "+new TextDecoder().decode(bytes),"Content-Type":"application/json"},
-    body:JSON.stringify({model:"qwen/qwen3-32b",messages:[{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))],max_tokens:700}),
-    redirect:"error",signal:AbortSignal.timeout(26000)
+  const headers = {Authorization:"Bearer "+new TextDecoder().decode(bytes),"Content-Type":"application/json"};
+  const messages = [{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))];
+  const signal = AbortSignal.timeout(26000);
+  const requestCompletion = model => fetch(PROVIDER+"chat/completions",{
+    method:"POST",headers,body:JSON.stringify({model,messages,max_tokens:700}),
+    redirect:"error",signal
   }).catch(()=>null);
+  let completion = await requestCompletion(PRIMARY_MODEL);
+  if ([404,502,503].includes(completion?.status)) {
+    await completion.body?.cancel().catch(()=>{});
+    completion = await requestCompletion(BACKUP_MODEL);
+  }
   if (!completion?.ok) return providerError(completion?.status);
   const answer = (await completion.json().catch(()=>null))?.choices?.[0]?.message?.content;
   if (typeof answer !== "string" || !answer.trim()) return failure("Tentokrát nepřišla čitelná odpověď. Zkus položit otázku jinak.",502);
