@@ -221,6 +221,42 @@ async function cloudChat(env, account, messages, reviewDraft, image) {
   }
 }
 
+async function findImage(env,account,body) {
+  const query = typeof body.query === "string" ? body.query.trim() : "";
+  if (!/^[\p{L}\p{M}\d][\p{L}\p{M}\d .-]{1,79}$/u.test(query)) return failure("Upřesni název obrázku.",400);
+  if (!await checkLimit(env,"image-search:"+account.id,30,3600)) return failure("Zkus obrázek vyhledat za chvíli.",429);
+  const url = new URL("https://commons.wikimedia.org/w/api.php");
+  const chromosome = /^(chromosome|chromozom)( structure| diagram)?$/i.test(query);
+  url.search = new URLSearchParams({
+    action:"query",format:"json",prop:"imageinfo",iiprop:"url|extmetadata|mime",iiurlwidth:"600",
+    iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist",
+    ...(chromosome ? {titles:"File:Diagram of a chromosome in a cell CRUK 019.svg"} :
+      {generator:"search",gsrnamespace:"6",gsrlimit:"5",gsrsearch:query})
+  });
+  try {
+    const response = await fetch(url,{headers:{"User-Agent":"PrizmaStudy/1.0 (https://prizma-study.pages.dev/)"},signal:AbortSignal.timeout(7000)});
+    if (!response.ok) return failure("Wikimedia Commons teď neodpovídá.",502);
+    const result = await response.json();
+    const pages = Object.values(result.query?.pages || {}).sort((a,b)=>(a.index||0)-(b.index||0));
+    for (const page of pages) {
+      const file = page.imageinfo?.[0], meta = file?.extmetadata;
+      const license = meta?.LicenseShortName?.value || "";
+      const image = new URL(file?.thumburl || "https://invalid.invalid");
+      const source = new URL(file?.descriptionurl || "https://invalid.invalid");
+      if (!/^(CC BY(?:-SA)? [1-4]\.\d|CC0|Public domain)$/i.test(license) ||
+        !["thumb.wikimedia.org","upload.wikimedia.org"].includes(image.hostname) || image.protocol !== "https:" ||
+        source.hostname !== "commons.wikimedia.org" || source.protocol !== "https:" ||
+        !/image\/(?:png|jpeg|webp|svg\+xml)/.test(file.mime || "")) continue;
+      image.search = "";
+      const author = String(meta.Artist?.value || "").replace(/<[^>]*>/g,"").trim().slice(0,160);
+      return json({image:image.href,source:source.href,license,author,title:page.title.replace(/^File:/,"")});
+    }
+    return failure("V Commons se nenašel vhodný obrázek s volnou licencí.",404);
+  } catch {
+    return failure("Obrázek se nepodařilo vyhledat.",502);
+  }
+}
+
 async function chat(env, account, body) {
   if (!Array.isArray(body.messages) || !body.messages.length || body.messages.length > 9 ||
       !body.messages.every(message => message && ["user","assistant"].includes(message.role) &&
@@ -242,10 +278,10 @@ async function chat(env, account, body) {
     'Uvnitř musí být JSON podle příkladu {"typ":"spojnice","nazev":"Dráha v čase","jednotka":"m","popisky":["0 s","1 s","2 s"],"hodnoty":[0,3,6]}. ' +
     "Povolené typy jsou spojnice pro vývoj a sloupce pro kategorie. Používej 2 až 10 popisků a stejně dlouhý seznam čísel. Uzavři blok třemi zpětnými apostrofy. " +
     "Uváděj pouze doložená čísla nebo jasně označené ilustrační hodnoty. U jednoduché otázky stačí krátká odpověď. " +
-    "Pro studijní obrázek napiš na nový řádek \x60\x60\x60obrazek, další řádek je JSON " +
-    '{"motiv":"atom","nazev":"Stavba atomu"} a poslední řádek tvoří tři zpětné apostrofy. ' +
-    "Dostupné motivy: dna, atom, molecule (molekula vody), circuit, triangle, fraction, cell, leaf, capital (velká písmena), map. " +
-    "Pro strukturu DNA použij dna. Jde o výuková schémata. Nikdy je neoznačuj za fotografie a nevymýšlej další motivy. " +
+    "Pro obrázek z internetu vlož blok začínající na novém řádku \x60\x60\x60foto, na dalším řádku JSON " +
+    '{"dotaz":"chromosome","nazev":"Chromozom"} a poslední řádek tvoří tři zpětné apostrofy. ' +
+    "Do dotazu napiš jen stručný anglický název toho, co má být na obrázku, bez osobních údajů a bez URL. Prizma dohledá obrázek na Wikimedia Commons. " +
+    "Když uživatel napíše jen ukaž fotku, použij předchozí kontext k výběru motivu. Nepopisuj detaily obrázku, které jsi neověřil. Nejvýše dva obrázky na odpověď. " +
     "Preference běžných odpovědí: Grafy a tabulky: " + frequency(body.visuals?.charts) +
     ". Obrázky: " + frequency(body.visuals?.images) + ". Emoji: " + frequency(body.visuals?.emoji) +
     ". U emoji při vysoké četnosti použij maximálně čtyři. Výslovné zadání žáka má přednost. " +
@@ -324,6 +360,7 @@ export default {
         return json({account:{name:account.username},connected:false,cloud:Boolean(env.PRIZMA_AI)});
       }
       if (url.pathname === "/api/chat") return await chat(env,account,body);
+      if (url.pathname === "/api/image-search") return await findImage(env,account,body);
       return failure("Tato stránka neexistuje.",404);
     } catch (error) {
       console.warn("Prizma API",url.pathname,error.name);

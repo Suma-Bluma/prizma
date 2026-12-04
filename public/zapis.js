@@ -54,11 +54,67 @@
   function illustration(source) {
     let data;
     try { data = JSON.parse(source); } catch { return ""; }
+    if (typeof data?.nazev === "string" && /chromozom/i.test(data.nazev)) {
+      return webImage(JSON.stringify({dotaz:"chromosome",nazev:data.nazev}));
+    }
     if (!data || !["dna","atom","molecule","circuit","triangle","fraction","cell","leaf","capital","map"].includes(data.motiv) ||
       typeof data.nazev !== "string" || !data.nazev.trim() || data.nazev.length > 100) return "";
     return '<figure class="pv-note-illustration">' +
       window.prizmaIllustration({kind:data.motiv,title:data.nazev,term:""},escape) +
       '<figcaption>'+escape(data.nazev)+'</figcaption></figure>';
+  }
+  function webImage(source) {
+    let data;
+    try { data = JSON.parse(source); } catch { return ""; }
+    if (typeof data?.dotaz !== "string" || !/^[\p{L}\p{M}\d][\p{L}\p{M}\d .-]{1,79}$/u.test(data.dotaz)) return "";
+    const title = typeof data.nazev === "string" ? data.nazev.slice(0,100) : data.dotaz;
+    return '<figure class="pv-note-illustration pv-web-image" data-lookup="'+escape(data.dotaz)+'">' +
+      '<figcaption>'+escape(title)+'</figcaption><p role="status">Hledám obrázek na Wikimedia Commons…</p></figure>';
+  }
+  const imageCache = new Map();
+  let observer;
+  window.prizmaLoadImages = function (area) {
+    observer?.disconnect();
+    observer = new IntersectionObserver(entries=>{
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        void loadImage(entry.target);
+      }
+    },{root:area,rootMargin:"160px"});
+    area.querySelectorAll("[data-lookup]").forEach(node=>observer.observe(node));
+  };
+  async function loadImage(figure) {
+    const query = figure.dataset.lookup;
+    if (imageCache.size >= 50) imageCache.delete(imageCache.keys().next().value);
+    if (!imageCache.has(query)) imageCache.set(query,fetch("./api/image-search",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})
+    }).then(async response=>({ok:response.ok,...await response.json()})).catch(()=>({ok:false})));
+    const data = await imageCache.get(query);
+    if (!figure.isConnected) return;
+    const status = figure.querySelector("[role=status]");
+    if (!data.ok) {
+      imageCache.delete(query);
+      status.textContent = data.error || "Obrázek se nepodařilo načíst.";
+      return;
+    }
+    const image = document.createElement("img");
+    image.alt = data.title.replace(/\.[a-z]+$/i,"").replace(/_/g," ");
+    image.referrerPolicy = "no-referrer";
+    image.decoding = "async";
+    const link = document.createElement("a");
+    link.href = data.source;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Wikimedia Commons · " + data.license;
+    image.addEventListener("error",()=>{image.replaceWith(document.createTextNode("Náhled se nenačetl. Obrázek můžeš otevřít u zdroje."));},{once:true});
+    image.src = data.image;
+    status.replaceWith(image,link);
+    if (data.author) {
+      const author = document.createElement("small");
+      author.textContent = data.author;
+      figure.append(author);
+    }
   }
   function selectPoint(event) {
     const point = event.target.closest(".pv-point");
@@ -82,7 +138,8 @@
         while (++i<lines.length && !/^\s*\x60{3}\s*$/.test(lines[i])) content.push(lines[i]);
         const source = content.join("\n");
         const isImage = fence[1]==="obrazek" || (["","json"].includes(fence[1]) && /^\s*\{\s*"motiv"\s*:/.test(source));
-        if (isImage) out.push(illustration(source) || '<p>Pro tento motiv zatím není k dispozici schéma.</p>');
+        if (fence[1]==="foto") out.push(webImage(source) || '<p>Obrázek se nepodařilo vyhledat.</p>');
+        else if (isImage) out.push(illustration(source) || '<p>Pro tento motiv zatím není k dispozici schéma.</p>');
         else out.push((fence[1]==="graf" && chart(source)) || '<pre><code>'+escape(source)+'</code></pre>');
         continue;
       }

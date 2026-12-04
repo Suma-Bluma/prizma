@@ -38,3 +38,7 @@
 #prizma-navrh .pv-note-illustration { border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:12px; }
 #prizma-navrh .pv-note-illustration svg { display:block; width:100%; height:auto; max-height:190px; color:var(--edge); }
 #prizma-navrh .pv-note-illustration figcaption { color:var(--dim); text-align:center; }
+#prizma-navrh .pv-web-image { display:grid; justify-items:start; gap:9px; }
+#prizma-navrh .pv-web-image figcaption { color:var(--fg); font-weight:800; text-align:left; }
+#prizma-navrh .pv-web-image img { max-width:100%; max-height:430px; object-fit:contain; border-radius:8px; background:#fff; }
+#prizma-navrh .pv-web-image a,#prizma-navrh .pv-web-image small { color:var(--dim); font-size:.88em; }

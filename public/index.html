@@ -986,6 +986,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     if (conversationOpen) {
       const previousScroll = byId("thread")?.scrollTop || 0;
       main.innerHTML = renderConversation(title);
+      window.prizmaLoadImages(byId("thread"));
       if (switched) { scrollMessagesToEnd(); enter(byId("thread")); }
       else byId("thread").scrollTop = previousScroll;
       refreshIcons();
