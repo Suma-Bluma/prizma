@@ -39,6 +39,10 @@
           <button data-view="access"><i data-lucide="settings" aria-hidden="true"></i> Nastavení a AI</button>
           <button type="button" data-action="personalize">Personalizace</button>
         </div>
+        <a class="pv-matiklub" href="https://mati-klub.pages.dev/" target="_blank" rel="noopener noreferrer" aria-label="Matiklub (otevře se na nové kartě)">
+          <img src="./matiklub.svg" width="25" height="25" alt=""> <span>Matiklub</span>
+          <span class="pv-matiklub-arrow" aria-hidden="true">↗</span>
+        </a>
       </aside>
       <main class="pv-main" id="pv-main"></main>
     </div>
@@ -116,6 +120,17 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-sign-in:hover:not(:disabled) { background:var(--dim); color:var(--bg); }
 #prizma-navrh .pv-layout { display:grid; grid-template-columns:172px minmax(0,1fr); min-height:599px; }
 #prizma-navrh .pv-side { padding:15px 11px; background:var(--surface); border-right:1px solid var(--line); }
+#prizma-navrh .pv-side { display:flex; flex-direction:column; }
+#prizma-navrh .pv-side > * { flex-shrink:0; }
+#prizma-navrh .pv-matiklub {
+  display:flex; align-items:center; gap:7px; padding:7px; margin-top:auto;
+  border:1px solid var(--line); border-radius:11px; color:var(--fg); text-decoration:none; font-weight:700;
+}
+#prizma-navrh .pv-account { padding-bottom:12px; }
+#prizma-navrh .pv-matiklub img { flex:none; }
+#prizma-navrh .pv-matiklub-arrow { margin-left:auto; color:var(--dim); }
+#prizma-navrh .pv-matiklub:hover { background:var(--lift); }
+#prizma-navrh .pv-matiklub:focus-visible { outline:2px solid var(--edge); outline-offset:2px; }
 #prizma-navrh .pv-side-heading { margin:4px 10px 6px; color:var(--dim); letter-spacing:.075em; font-size:11px; font-weight:800; text-transform:uppercase; }
 #prizma-navrh .pv-nav { display:grid; gap:3px; margin:0 0 19px; }
 #prizma-navrh .pv-nav button {
@@ -347,6 +362,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   #prizma-navrh .topic-grid { grid-template-columns:1fr; }
 }
 @media(max-width:625px) {
+  #prizma-navrh .pv-matiklub { align-self:flex-start; }
   #prizma-navrh .pv-topic-header { flex-wrap:wrap; gap:6px; padding-block:8px; }
   #prizma-navrh .pv-layout { grid-template-columns:1fr; min-height:auto; }
   #prizma-navrh .pv-side { border-right:0; border-bottom:1px solid var(--line); padding:10px; }
