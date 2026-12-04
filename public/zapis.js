@@ -1,0 +1,100 @@
+// Výstup modelu je nedůvěryhodný. Značky vytváří výhradně tento vykreslovač.
+(() => {
+  const escape = value => String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  const inline = source => {
+    let end = 0, output = "";
+    for (const match of source.matchAll(/(`([^\x60\n]+)`|\*\*([^*\n]+)\*\*|==([^=\n]+)==|(?<!\*)\*([^*\n]+)\*(?!\*))/g)) {
+      const tag = match[2] ? "code" : match[3] ? "strong" : match[4] ? "mark" : "em";
+      output += escape(source.slice(end,match.index)) + '<'+tag+'>' + escape(match[2] || match[3] || match[4] || match[5]) + '</'+tag+'>';
+      end = match.index + match[0].length;
+    }
+    return output + escape(source.slice(end));
+  };
+  const cells = line => line.trim().replace(/^\||\|$/g,"").split("|").map(cell=>cell.trim());
+  const table = (headers,rows) => '<div class="pv-note-table" tabindex="0" role="region" aria-label="Tabulka"><table><thead><tr>' +
+    headers.map(cell=>'<th scope="col">'+inline(cell)+'</th>').join("") + '</tr></thead><tbody>' +
+    rows.map(row=>'<tr>'+row.map(cell=>'<td>'+inline(cell)+'</td>').join("")+'</tr>').join("") + '</tbody></table></div>';
+  function chart(source) {
+    let data;
+    try { data = JSON.parse(source); } catch { return ""; }
+    const short = (value,max) => typeof value === "string" && value.trim() && value.length <= max;
+    if (!data || !["sloupce","spojnice"].includes(data.typ) || !short(data.nazev,85) ||
+      !Array.isArray(data.popisky) || !Array.isArray(data.hodnoty) || data.popisky.length < 2 || data.popisky.length > 10 ||
+      data.popisky.length !== data.hodnoty.length || !data.popisky.every(label=>short(label,40)) ||
+      !data.hodnoty.every(value=>typeof value==="number" && Number.isFinite(value) && Math.abs(value)<=1e12)) return "";
+    const {hodnoty:values,popisky:labels} = data;
+    const unit = short(data.jednotka,18) ? data.jednotka : "";
+    const number = new Intl.NumberFormat("cs-CZ",{maximumSignificantDigits:6});
+    const show = value => number.format(value) + (unit ? " "+unit : "");
+    const min = Math.min(0,...values), max = Math.max(0,...values);
+    const range = max-min || 1, high = max || (min===0 ? 1 : 0);
+    const width = Math.max(450,labels.length*78+65), slot = (width-70)/labels.length;
+    const x = index => Math.round(54+(index+.5)*slot);
+    const y = value => Math.round(20+(high-value)*135/range);
+    const axes = [...new Set([high,0,min])].map(value=>'<path d="M53 '+y(value)+'H'+(width-12)+'"/>' +
+      '<text x="46" y="'+(y(value)+4)+'" text-anchor="end">'+escape(number.format(value))+'</text>').join("");
+    const marks = values.map((value,index)=>{
+      const label = escape(labels[index]+": "+show(value));
+      const mark = data.typ === "sloupce" ?
+        '<rect x="'+(x(index)-15)+'" y="'+Math.min(y(value),y(0))+'" width="30" height="'+Math.max(1,Math.abs(y(value)-y(0)))+'" rx="3">' :
+        '<circle cx="'+x(index)+'" cy="'+y(value)+'" r="4">';
+      return mark+'<title>'+label+'</title>'+ (data.typ === "sloupce" ? '</rect>' : '</circle>') +
+        '<text x="'+x(index)+'" y="185" text-anchor="middle">'+escape(labels[index].length>11?labels[index].slice(0,10)+"…":labels[index])+'</text>';
+    }).join("");
+    const line = data.typ === "spojnice" ?
+      '<polyline points="'+values.map((value,index)=>x(index)+","+y(value)).join(" ")+'"/>' : "";
+    return '<figure class="pv-note-chart"><figcaption>'+escape(data.nazev)+(unit?' <small>'+escape(unit)+'</small>':'')+'</figcaption>' +
+      '<div class="pv-note-plot"><svg viewBox="0 0 '+width+' 204" role="img" aria-label="'+escape(data.nazev)+
+      '"><g class="pv-note-axis">'+axes+'</g><g class="pv-note-marks">'+line+marks+'</g></svg></div>' +
+      '<details><summary>Hodnoty grafu</summary>'+table(["Položka",unit ? "Hodnota ("+unit+")" : "Hodnota"],
+        labels.map((label,index)=>[label,number.format(values[index])]))+'</details></figure>';
+  }
+  window.prizmaRich = function (value) {
+    const lines = String(value ?? "").replace(/\r\n?/g,"\n").split("\n");
+    const out = [];
+    for (let i=0;i<lines.length;i++) {
+      const line = lines[i];
+      if (!line.trim()) continue;
+      const fence = line.trim().match(/^\x60{3}([\w-]*)\s*$/);
+      if (fence) {
+        const content = [];
+        while (++i<lines.length && !/^\s*\x60{3}\s*$/.test(lines[i])) content.push(lines[i]);
+        const source = content.join("\n");
+        out.push((fence[1]==="graf" && chart(source)) || '<pre><code>'+escape(source)+'</code></pre>');
+        continue;
+      }
+      if (line.includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i+1] || "")) {
+        const headers = cells(line), separator = cells(lines[i+1]);
+        if (headers.length > 1 && headers.length === separator.length && separator.every(cell=>/^:?-{3,}:?$/.test(cell))) {
+          const rows = [];
+          i++;
+          while (lines[i+1]?.includes("|") && cells(lines[i+1]).length === headers.length) rows.push(cells(lines[++i]));
+          out.push(table(headers,rows));
+          continue;
+        }
+      }
+      const heading = line.match(/^\s*(#{1,6})\s+(.+)$/);
+      const item = line.match(/^\s*([-*+]|\d+\.)\s+(.+)$/);
+      if (heading) {
+        const level = Math.min(4,heading[1].length+1);
+        out.push('<h'+level+'>'+inline(heading[2])+'</h'+level+'>');
+      } else if (item) {
+        const ordered = /^\d/.test(item[1]), tag = ordered ? "ol" : "ul";
+        const entries = [item[2]];
+        const pattern = ordered ? /^\s*\d+\.\s+(.+)$/ : /^\s*[-*+]\s+(.+)$/;
+        while (pattern.test(lines[i+1] || "")) entries.push(lines[++i].match(pattern)[1]);
+        out.push('<'+tag+'>'+entries.map(entry=>'<li>'+inline(entry)+'</li>').join("")+'</'+tag+'>');
+      } else if (/^\s*>/.test(line)) {
+        const quote = [line.replace(/^\s*> ?/,"")];
+        while (/^\s*>/.test(lines[i+1] || "")) quote.push(lines[++i].replace(/^\s*> ?/,""));
+        out.push('<blockquote>'+quote.map(inline).join("<br>")+'</blockquote>');
+      } else {
+        const paragraph = [line];
+        while (lines[i+1]?.trim() && !/^\s*(?:\x60{3}|#{1,6}\s|[-*+]\s|\d+\.\s|>)/.test(lines[i+1]) &&
+          !(lines[i+1].includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i+2] || ""))) paragraph.push(lines[++i]);
+        out.push('<p>'+paragraph.map(inline).join("<br>")+'</p>');
+      }
+    }
+    return out.join("");
+  };
+})();

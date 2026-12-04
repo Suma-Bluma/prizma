@@ -234,6 +234,12 @@ async function chat(env, account, body) {
     "Vysvětluj postup a případně přidej příklad. Nevymýšlej si osobní výsledky ani předchozí znalosti žáka. " +
     "Pokud je téma uvedené a žák chce vysvětlení, začni v tomto tématu a neptej se znovu na jeho název. " +
     "Když žák žádá strukturovaný výstup v JSON pro cvičení, vrať jen požadovaný JSON. " +
+    "V běžných odpovědích používej Markdown. Delší výklad čleň pomocí ## a ###, pro důležité pojmy používej **tučně** a pro jednu klíčovou větu ==zvýraznění==. " +
+    "Pro porovnání používej běžné Markdown tabulky, pro postup číslované seznamy a pro vzorce nebo výpočty zapisované pod sebe použij kódové bloky. " +
+    "Když žák chce graf nebo graf pomůže vysvětlit skutečné číselné hodnoty, začni nový řádek značkou \x60\x60\x60graf. " +
+    'Uvnitř musí být JSON podle příkladu {"typ":"spojnice","nazev":"Dráha v čase","jednotka":"m","popisky":["0 s","1 s","2 s"],"hodnoty":[0,3,6]}. ' +
+    "Povolené typy jsou spojnice pro vývoj a sloupce pro kategorie. Používej 2 až 10 popisků a stejně dlouhý seznam čísel. Uzavři blok třemi zpětnými apostrofy. " +
+    "Uváděj pouze doložená čísla nebo jasně označené ilustrační hodnoty. U jednoduché otázky stačí krátká odpověď. " +
     "Téma konverzace (pouze kontext): " + context;
   const messages = [{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))];
   if (body.provider === "cloud") {

@@ -1,0 +1,33 @@
+#prizma-navrh .pv-rich { white-space:normal; display:grid; gap:.9em; min-width:0; line-height:1.67; }
+#prizma-navrh .pv-thread { grid-auto-columns:minmax(0,1fr); }
+#prizma-navrh .pv-rich > * { margin:0; min-width:0; }
+#prizma-navrh .pv-rich :is(h2,h3,h4) { font-family:var(--display); font-weight:800; line-height:1.25; letter-spacing:-.03em; }
+#prizma-navrh .pv-rich h2 { font-size:clamp(21px,3vw,30px); }
+#prizma-navrh .pv-rich h3 { font-size:1.16em; margin-top:.4em; }
+#prizma-navrh .pv-rich h4 { font-size:1.02em; }
+#prizma-navrh .pv-rich strong { font-weight:800; }
+#prizma-navrh .pv-rich mark { color:var(--fg); padding:.08em .25em; border-radius:4px; background:color-mix(in srgb,var(--edge) 23%,var(--lift)); }
+#prizma-navrh .pv-rich :is(ul,ol) { padding-inline-start:1.65em; }
+#prizma-navrh .pv-rich li+li { margin-top:.28em; }
+#prizma-navrh .pv-rich li::marker { color:var(--edge); font-weight:800; }
+#prizma-navrh .pv-rich blockquote { border-inline-start:3px solid var(--edge); border-radius:0 10px 10px 0; background:var(--surface); padding:.7em 1em; }
+#prizma-navrh .pv-rich code { font: .9em/1.6 "Cascadia Mono", Consolas, monospace; background:var(--lift); border-radius:5px; padding:.12em .3em; }
+#prizma-navrh .pv-rich pre { overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:1em; }
+#prizma-navrh .pv-rich pre code { background:none; padding:0; }
+#prizma-navrh .pv-note-table,#prizma-navrh .pv-note-plot { overflow-x:auto; }
+#prizma-navrh .pv-note-table { border:1px solid var(--line-strong); border-radius:12px; }
+#prizma-navrh .pv-note-table:focus-visible { outline:2px solid var(--edge); outline-offset:2px; }
+#prizma-navrh .pv-note-table table { width:100%; min-width:max-content; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums; background:var(--surface); }
+#prizma-navrh .pv-note-table th,#prizma-navrh .pv-note-table td { padding:.64em .88em; border-bottom:1px solid var(--line); max-width:32ch; }
+#prizma-navrh .pv-note-table th { background:var(--lift); font-weight:800; }
+#prizma-navrh .pv-note-table tr:last-child td { border-bottom:0; }
+#prizma-navrh .pv-note-chart { background:var(--surface); border:1px solid var(--line-strong); border-radius:16px; padding:clamp(12px,3vw,20px); }
+#prizma-navrh .pv-note-chart figcaption { margin-bottom:.55em; font-family:var(--display); font-weight:800; font-size:1.13em; }
+#prizma-navrh .pv-note-chart small { color:var(--dim); margin-left:.4em; }
+#prizma-navrh .pv-note-plot svg { width:100%; height:auto; min-width:375px; display:block; }
+#prizma-navrh .pv-note-axis path { stroke:var(--line-strong); }
+#prizma-navrh .pv-note-axis text,#prizma-navrh .pv-note-marks text { fill:var(--dim); font-size:13px; }
+#prizma-navrh .pv-note-marks :is(rect,circle) { fill:var(--edge); }
+#prizma-navrh .pv-note-marks polyline { fill:none; stroke:var(--edge); stroke-width:2.5; stroke-linejoin:round; }
+#prizma-navrh .pv-note-chart summary { cursor:pointer; color:var(--dim); font-size:.88em; }
+#prizma-navrh .pv-note-chart details[open] .pv-note-table { margin-top:.65em; }

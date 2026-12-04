@@ -10,6 +10,7 @@
   <title>Prizma · Příprava do školy</title>
   <link rel="stylesheet" href="./studium.css">
   <link rel="stylesheet" href="./cekani.css">
+  <link rel="stylesheet" href="./zapis.css">
 </head>
 <body>
 <div id="prizma-navrh" data-theme="dark">
@@ -402,6 +403,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
 <script src="./ilustrace.js"></script>
 <script src="./ulohy.js"></script>
 <script src="./cekani.js"></script>
+<script src="./zapis.js"></script>
 <script>
 (() => {
   const root = document.getElementById("prizma-navrh");
@@ -943,7 +945,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       '<h1>' + htmlText(title) + '</h1></header><section class="pv-conversation" aria-label="Konverzace">' +
       '<div class="pv-thread" id="pv-thread" role="log">' + initial +
       messages.map(({question, answer, exercise,review},index) => '<p class="pv-message-own">' + htmlText(question) + '</p>' +
-        (exercise ? renderFill(exercise,index) : '<p class="pv-message-reply">' + htmlText(answer) + reviewNote(review) + '</p>')).join("") + waiting +
+        (exercise ? renderFill(exercise,index) : '<div class="pv-message-reply pv-rich">' + window.prizmaRich(answer) + reviewNote(review) + '</div>')).join("") + waiting +
       '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
       '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600"' +
       (pending ? " readonly" : "") + '>' + htmlText(pending ? "" : drafts.get(key) || "") + '</textarea>' +
