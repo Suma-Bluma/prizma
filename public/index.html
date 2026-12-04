@@ -191,6 +191,12 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable;
   font-size:15px; line-height:1.68; overflow-wrap:anywhere;
 }
+@media(min-width:626px) {
+  #prizma-navrh .pv-thread {
+    grid-template-columns:minmax(0,760px);
+    justify-content:center;
+  }
+}
 #prizma-navrh .pv-message-own { justify-self:end; max-width:min(86%,55ch); background:var(--lift); border-radius:19px 19px 5px 19px; padding:9px 14px; white-space:pre-wrap; }
 #prizma-navrh .pv-message-reply { max-width:95ch; white-space:pre-wrap; }
 #prizma-navrh .pv-note { padding-left:13px; border-left:2px solid var(--line-strong); display:grid; gap:5px; }
