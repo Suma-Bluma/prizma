@@ -230,6 +230,8 @@ async function chat(env, account, body) {
   }
   if (!await checkLimit(env,"chat:"+account.id,18,60)) return failure("Zprávy přicházejí příliš rychle. Chvíli počkej.",429);
   const context = typeof body.topic === "string" ? body.topic.slice(0,250) : "";
+  const frequency = value => value === "low" ? "šetři jimi, přidej je na výslovnou žádost nebo když jsou nezbytné" :
+    value === "high" ? "přidávej je aktivně, kdykoli mají pro odpověď smysl" : "používej je tam, kde zlepší srozumitelnost";
   const system = "Pomáháš žákovi 9. třídy s učením. Piš česky, srozumitelně a přiměřeně věku. " +
     "Vysvětluj postup a případně přidej příklad. Nevymýšlej si osobní výsledky ani předchozí znalosti žáka. " +
     "Pokud je téma uvedené a žák chce vysvětlení, začni v tomto tématu a neptej se znovu na jeho název. " +
@@ -240,6 +242,12 @@ async function chat(env, account, body) {
     'Uvnitř musí být JSON podle příkladu {"typ":"spojnice","nazev":"Dráha v čase","jednotka":"m","popisky":["0 s","1 s","2 s"],"hodnoty":[0,3,6]}. ' +
     "Povolené typy jsou spojnice pro vývoj a sloupce pro kategorie. Používej 2 až 10 popisků a stejně dlouhý seznam čísel. Uzavři blok třemi zpětnými apostrofy. " +
     "Uváděj pouze doložená čísla nebo jasně označené ilustrační hodnoty. U jednoduché otázky stačí krátká odpověď. " +
+    "Pro studijní obrázek napiš na nový řádek \x60\x60\x60obrazek, další řádek je JSON " +
+    '{"motiv":"atom","nazev":"Stavba atomu"} a poslední řádek tvoří tři zpětné apostrofy. ' +
+    "Motivy: atom, molecule (molekula vody), circuit, triangle, fraction, cell, leaf, capital (velká písmena), map. Vyber jen odpovídající motiv. " +
+    "Preference běžných odpovědí: Grafy a tabulky: " + frequency(body.visuals?.charts) +
+    ". Obrázky: " + frequency(body.visuals?.images) + ". Emoji: " + frequency(body.visuals?.emoji) +
+    ". U emoji při vysoké četnosti použij maximálně čtyři. Výslovné zadání žáka má přednost. " +
     "Téma konverzace (pouze kontext): " + context;
   const messages = [{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))];
   if (body.provider === "cloud") {

@@ -538,7 +538,13 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   let audioContext;
   let soundEnabled = true;
   try { soundEnabled = localStorage.getItem("prizma-sound") !== "off"; } catch {}
+  const frequencyOptions = {medium:"Středně",low:"Málo",high:"Hodně"};
   const preferenceGroups = [
+    {title:"Obsah odpovědí Qwenu",fields:[
+      ["charts","Grafy a tabulky",frequencyOptions],
+      ["images","Obrázky",frequencyOptions],
+      ["emoji","Emoji",frequencyOptions]
+    ]},
     {title:"Čekání na odpověď",fields:[
       ["loader","Motiv animace",{subject:"Podle předmětu",prism:"Prizma",ring:"Jednoduchý kruh",text:"Pouze text"}],
       ["intensity","Efekty",{vivid:"Výrazné",soft:"Jemné"}],
@@ -1180,6 +1186,10 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       actions(button("start-ai","Změnit možnosti AI"),button("account-settings","Zpět do nastavení"),button("logout","Odhlásit se"));
   }
   async function api(path, body, signal) {
+    if (path === "chat") {
+      const {charts,images,emoji} = preferences;
+      body = {...body,visuals:{charts,images,emoji}};
+    }
     const response = await fetch("./api/" + path,body === undefined ? {cache:"no-store"} : {
       method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),signal
     });

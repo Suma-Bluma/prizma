@@ -31,3 +31,10 @@
 #prizma-navrh .pv-note-marks polyline { fill:none; stroke:var(--edge); stroke-width:2.5; stroke-linejoin:round; }
 #prizma-navrh .pv-note-chart summary { cursor:pointer; color:var(--dim); font-size:.88em; }
 #prizma-navrh .pv-note-chart details[open] .pv-note-table { margin-top:.65em; }
+#prizma-navrh .pv-note-marks .pv-point-hit { fill:transparent; }
+#prizma-navrh .pv-point { cursor:pointer; }
+#prizma-navrh .pv-point[data-active] :is(circle,rect):not(.pv-point-hit) { fill:var(--fg); }
+#prizma-navrh .pv-point-value { display:block; min-height:2em; color:var(--fg); font-variant-numeric:tabular-nums; }
+#prizma-navrh .pv-note-illustration { border:1px solid var(--line); background:var(--surface); border-radius:14px; padding:12px; }
+#prizma-navrh .pv-note-illustration svg { display:block; width:100%; height:auto; max-height:190px; color:var(--edge); }
+#prizma-navrh .pv-note-illustration figcaption { color:var(--dim); text-align:center; }

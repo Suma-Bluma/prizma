@@ -38,17 +38,38 @@
       const mark = data.typ === "sloupce" ?
         '<rect x="'+(x(index)-15)+'" y="'+Math.min(y(value),y(0))+'" width="30" height="'+Math.max(1,Math.abs(y(value)-y(0)))+'" rx="3">' :
         '<circle cx="'+x(index)+'" cy="'+y(value)+'" r="4">';
-      return mark+'<title>'+label+'</title>'+ (data.typ === "sloupce" ? '</rect>' : '</circle>') +
+      return '<g class="pv-point" role="button" tabindex="0" aria-label="'+label+'" data-value="'+label+'">' +
+        '<rect class="pv-point-hit" x="'+Math.round(x(index)-slot/2)+'" y="12" width="'+Math.floor(slot)+'" height="160"/>' +
+        mark+'<title>'+label+'</title>'+ (data.typ === "sloupce" ? '</rect>' : '</circle>') + '</g>' +
         '<text x="'+x(index)+'" y="185" text-anchor="middle">'+escape(labels[index].length>11?labels[index].slice(0,10)+"…":labels[index])+'</text>';
     }).join("");
     const line = data.typ === "spojnice" ?
       '<polyline points="'+values.map((value,index)=>x(index)+","+y(value)).join(" ")+'"/>' : "";
     return '<figure class="pv-note-chart"><figcaption>'+escape(data.nazev)+(unit?' <small>'+escape(unit)+'</small>':'')+'</figcaption>' +
-      '<div class="pv-note-plot"><svg viewBox="0 0 '+width+' 204" role="img" aria-label="'+escape(data.nazev)+
+      '<div class="pv-note-plot"><svg viewBox="0 0 '+width+' 204" role="group" aria-label="'+escape(data.nazev)+
       '"><g class="pv-note-axis">'+axes+'</g><g class="pv-note-marks">'+line+marks+'</g></svg></div>' +
-      '<details><summary>Hodnoty grafu</summary>'+table(["Položka",unit ? "Hodnota ("+unit+")" : "Hodnota"],
+      '<output class="pv-point-value" aria-live="polite">Vyber bod nebo sloupec.</output><details><summary>Hodnoty grafu</summary>'+table(["Položka",unit ? "Hodnota ("+unit+")" : "Hodnota"],
         labels.map((label,index)=>[label,number.format(values[index])]))+'</details></figure>';
   }
+  function illustration(source) {
+    let data;
+    try { data = JSON.parse(source); } catch { return ""; }
+    if (!data || !["atom","molecule","circuit","triangle","fraction","cell","leaf","capital","map"].includes(data.motiv) ||
+      typeof data.nazev !== "string" || !data.nazev.trim() || data.nazev.length > 100) return "";
+    return '<figure class="pv-note-illustration">' +
+      window.prizmaIllustration({kind:data.motiv,title:data.nazev,term:""},escape) +
+      '<figcaption>'+escape(data.nazev)+'</figcaption></figure>';
+  }
+  function selectPoint(event) {
+    const point = event.target.closest(".pv-point");
+    if (!point || (event.type === "keydown" && !["Enter"," "].includes(event.key))) return;
+    if (event.type === "keydown") event.preventDefault();
+    const figure = point.closest("figure");
+    figure.querySelector(".pv-point[data-active]")?.removeAttribute("data-active");
+    point.setAttribute("data-active","");
+    figure.querySelector("output").textContent = point.dataset.value;
+  }
+  for (const type of ["click","keydown","focusin","pointerover"]) document.addEventListener(type,selectPoint);
   window.prizmaRich = function (value) {
     const lines = String(value ?? "").replace(/\r\n?/g,"\n").split("\n");
     const out = [];
@@ -60,7 +81,8 @@
         const content = [];
         while (++i<lines.length && !/^\s*\x60{3}\s*$/.test(lines[i])) content.push(lines[i]);
         const source = content.join("\n");
-        out.push((fence[1]==="graf" && chart(source)) || '<pre><code>'+escape(source)+'</code></pre>');
+        out.push((fence[1]==="graf" && chart(source)) || (fence[1]==="obrazek" && illustration(source)) ||
+          '<pre><code>'+escape(source)+'</code></pre>');
         continue;
       }
       if (line.includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i+1] || "")) {
