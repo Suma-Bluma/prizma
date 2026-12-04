@@ -3,7 +3,7 @@ const SESSION_SECONDS = 14 * 24 * 60 * 60;
 const PROVIDER = "https://ai.hackclub.com/proxy/v1/";
 const PRIMARY_MODEL = "qwen/qwen3-32b";
 const BACKUP_MODEL = "google/gemini-2.5-flash-lite";
-const CLOUDFLARE_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
+const CLOUDFLARE_MODEL = "@cf/qwen/qwen2.5-coder-32b-instruct";
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const unb64 = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
@@ -157,22 +157,25 @@ async function keyConnection(env, account, body) {
 async function cloudChat(env, account, messages) {
   if (!env.PRIZMA_AI) return failure("Qwen na Cloudflare zatím není připojený. Zkus AI v prohlížeči.",503);
   const untilMidnight = 86400 - now() % 86400;
-  if (!await checkLimit(env,"qwen-account:"+account.id,30,untilMidnight)) {
+  if (!await checkLimit(env,"qwen-account:"+account.id,20,untilMidnight)) {
     return failure("Vyčerpal jsi denní počet zpráv pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
   }
-  if (!await checkLimit(env,"qwen-total",60,untilMidnight)) {
+  if (!await checkLimit(env,"qwen-total",24,untilMidnight)) {
     return failure("Prizma vyčerpala dnešní limit pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
   }
   try {
     const result = await env.PRIZMA_AI.run(CLOUDFLARE_MODEL,{
-      messages,max_tokens:850,temperature:0.35,chat_template_kwargs:{enable_thinking:false}
+      messages:[messages[0],...messages.slice(1).slice(-3).map(({role,content},index,recent)=>
+        ({role,content:index === recent.length-1 ? content : content.slice(0,450)}))],
+      max_tokens:600,temperature:0.35
     });
     const content = result?.choices?.[0]?.message?.content ?? result?.response;
     const answer = typeof content === "string" ? content.replace(/<think>[\s\S]*?<\/think>/gi,"").trim() : "";
     return answer && !answer.startsWith("<think>") ? json({answer}) :
       failure("Qwen vrátil prázdnou odpověď. Zkus otázku zkrátit nebo přepni na AI v prohlížeči.",502);
   } catch (error) {
-    console.warn("Prizma AI · Cloudflare",error.name);
+    const code = String(error.message).match(/\b3\d{3}\b/)?.[0];
+    console.warn("Prizma AI · Cloudflare",error.name,code);
     if (/quota|limit|3036|429/i.test(String(error.message))) {
       return failure("Cloudflare hlásí vyčerpanou kvótu. Můžeš přepnout na AI v prohlížeči.",429);
     }
