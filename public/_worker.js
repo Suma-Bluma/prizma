@@ -185,19 +185,32 @@ async function cloudChat(env, account, messages, reviewDraft, image) {
     ];
   }
   try {
-    const result = await env.PRIZMA_AI.run(image ? "@cf/qwen/qwen3.8-27b" : CLOUDFLARE_MODEL,{
-      messages:input,max_tokens:600,temperature:reviewDraft ? 0.1 : 0.35
+    const model = image ? "@cf/qwen/qwen3.8-27b" : CLOUDFLARE_MODEL;
+    const run = (tokens,temperature) => env.PRIZMA_AI.run(model,{
+      messages:input,max_tokens:tokens,temperature,
+      ...(image ? {chat_template_kwargs:{enable_thinking:false}} : {})
     });
-    const content = result?.choices?.[0]?.message?.content ?? result?.response;
-    const answer = typeof content === "string" ? content.replace(/<think>[\s\S]*?<\/think>/gi,"").trim() : "";
+    const visibleAnswer = result => {
+      for (const content of [result?.choices?.[0]?.message?.content,result?.response]) {
+        const answer = typeof content === "string" ? content.replace(/<think>[\s\S]*?<\/think>/gi,"").split(/<think>/i)[0].trim() : "";
+        if (answer) return answer;
+      }
+      return "";
+    };
+    const result = await run(600,reviewDraft ? 0.1 : 0.35);
+    let answer = visibleAnswer(result);
     if (reviewDraft) {
       if (answer === "OK") return json({answer:reviewDraft});
       const correction = answer.match(/^OPRAVA:\s*([\s\S]+)$/i)?.[1]?.trim();
       if (correction && result?.choices?.[0]?.finish_reason !== "length") return json({answer:correction});
       return failure("Qwen kontrolu nedokončil.",502);
     }
-    return answer && !answer.startsWith("<think>") ? json({answer}) :
-      failure("Qwen vrátil prázdnou odpověď. Zkus otázku zkrátit nebo přepni na AI v prohlížeči.",502);
+    if (!answer && result?.choices?.[0]?.finish_reason !== "content_filter" &&
+        await checkLimit(env,"qwen-retry:"+bucket, image ? 1 : 5,untilMidnight)) {
+      answer = visibleAnswer(await run(850,0.2));
+    }
+    return answer ? json({answer}) :
+      failure("Qwen neposlal čitelnou odpověď. Zpráva zůstala v chatu a můžeš ji odeslat znovu.",502);
   } catch (error) {
     const code = String(error.message).match(/\b3\d{3}\b/)?.[0];
     console.warn("Prizma AI · Cloudflare",error.name,code);
