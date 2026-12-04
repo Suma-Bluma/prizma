@@ -226,11 +226,14 @@ async function findImage(env,account,body) {
   if (!/^[\p{L}\p{M}\d][\p{L}\p{M}\d .-]{1,79}$/u.test(query)) return failure("Upřesni název obrázku.",400);
   if (!await checkLimit(env,"image-search:"+account.id,30,3600)) return failure("Zkus obrázek vyhledat za chvíli.",429);
   const url = new URL("https://commons.wikimedia.org/w/api.php");
-  const chromosome = /^(chromosome|chromozom)( structure| diagram)?$/i.test(query);
+  const knownFile = /^(chromosome|chromozom)( structure| diagram)?$/i.test(query) ?
+    "File:Diagram of a chromosome in a cell CRUK 019.svg" :
+    /^(?:(?:animal|eukaryotic) )?cell(?: structure| diagram)?$/i.test(query) ?
+      "File:Animal cell structure en.svg" : "";
   url.search = new URLSearchParams({
     action:"query",format:"json",prop:"imageinfo",iiprop:"url|extmetadata|mime",iiurlwidth:"600",
     iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist",
-    ...(chromosome ? {titles:"File:Diagram of a chromosome in a cell CRUK 019.svg"} :
+    ...(knownFile ? {titles:knownFile} :
       {generator:"search",gsrnamespace:"6",gsrlimit:"5",gsrsearch:query})
   });
   try {
@@ -281,7 +284,8 @@ async function chat(env, account, body) {
     "Pro obrázek z internetu vlož blok začínající na novém řádku \x60\x60\x60foto, na dalším řádku JSON " +
     '{"dotaz":"chromosome","nazev":"Chromozom"} a poslední řádek tvoří tři zpětné apostrofy. ' +
     "Do dotazu napiš jen stručný anglický název toho, co má být na obrázku, bez osobních údajů a bez URL. Prizma dohledá obrázek na Wikimedia Commons. " +
-    "Když uživatel napíše jen ukaž fotku, použij předchozí kontext k výběru motivu. Nepopisuj detaily obrázku, které jsi neověřil. Nejvýše dva obrázky na odpověď. " +
+    "Pro více obrázků použij samostatný blok foto pro každý z nich. Když uživatel napíše jen ukaž fotku, použij předchozí kontext. " +
+    "Nepopisuj detaily obrázku, které jsi neověřil. Nejvýše dva obrázky na odpověď. Piš spisovně česky a bez náhodných anglických dovětků. " +
     "Preference běžných odpovědí: Grafy a tabulky: " + frequency(body.visuals?.charts) +
     ". Obrázky: " + frequency(body.visuals?.images) + ". Emoji: " + frequency(body.visuals?.emoji) +
     ". U emoji při vysoké četnosti použij maximálně čtyři. Výslovné zadání žáka má přednost. " +

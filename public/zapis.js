@@ -71,6 +71,19 @@
     return '<figure class="pv-note-illustration pv-web-image" data-lookup="'+escape(data.dotaz)+'">' +
       '<figcaption>'+escape(title)+'</figcaption><p role="status">Hledám obrázek na Wikimedia Commons…</p></figure>';
   }
+  function imageRecord(source) {
+    try {
+      const data = JSON.parse(source);
+      if (!data || typeof data !== "object") return "";
+      if (Object.hasOwn(data,"dotaz")) return "foto";
+      if (Object.hasOwn(data,"motiv")) return "obrazek";
+    } catch {}
+    return "";
+  }
+  function renderImage(type,source) {
+    return type === "foto" ? webImage(source) || '<p>Obrázek se nepodařilo vyhledat.</p>' :
+      illustration(source) || '<p>Pro tento motiv zatím není k dispozici schéma.</p>';
+  }
   const imageCache = new Map();
   let observer;
   window.prizmaLoadImages = function (area) {
@@ -132,17 +145,21 @@
     for (let i=0;i<lines.length;i++) {
       const line = lines[i];
       if (!line.trim()) continue;
-    const fence = line.trim().match(/^\x60{3}([\w-]*)\s*$/);
+      const fence = line.trim().match(/^(\x60{3,}|~{3,})\s*([\w-]*)\s*$/);
       if (fence) {
         const content = [];
-        while (++i<lines.length && !/^\s*\x60{3}\s*$/.test(lines[i])) content.push(lines[i]);
+        const closing = new RegExp("^\\s*" + fence[1][0] + "{" + fence[1].length + ",}\\s*$");
+        while (++i<lines.length && !closing.test(lines[i])) content.push(lines[i]);
         const source = content.join("\n");
-        const isImage = fence[1]==="obrazek" || (["","json"].includes(fence[1]) && /^\s*\{\s*"motiv"\s*:/.test(source));
-        if (fence[1]==="foto") out.push(webImage(source) || '<p>Obrázek se nepodařilo vyhledat.</p>');
-        else if (isImage) out.push(illustration(source) || '<p>Pro tento motiv zatím není k dispozici schéma.</p>');
-        else out.push((fence[1]==="graf" && chart(source)) || '<pre><code>'+escape(source)+'</code></pre>');
+        const label = fence[2].toLowerCase();
+        const imageType = imageRecord(source) || (["foto","obrazek"].includes(label) ? label : "");
+        if (imageType) out.push(renderImage(imageType,source));
+        else out.push((label==="graf" && chart(source)) || '<pre><code>'+escape(source)+'</code></pre>');
         continue;
       }
+      const standalone = line.trim().replace(/^\x60([^\x60]+)\x60$/,"$1");
+      const imageType = standalone.startsWith("{") ? imageRecord(standalone) : "";
+      if (imageType) { out.push(renderImage(imageType,standalone)); continue; }
       if (line.includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i+1] || "")) {
         const headers = cells(line), separator = cells(lines[i+1]);
         if (headers.length > 1 && headers.length === separator.length && separator.every(cell=>/^:?-{3,}:?$/.test(cell))) {
@@ -170,7 +187,7 @@
         out.push('<blockquote>'+quote.map(inline).join("<br>")+'</blockquote>');
       } else {
         const paragraph = [line];
-        while (lines[i+1]?.trim() && !/^\s*(?:\x60{3}|#{1,6}\s|[-*+]\s|\d+\.\s|>)/.test(lines[i+1]) &&
+        while (lines[i+1]?.trim() && !/^\s*(?:\x60{3}|~{3}|\x60?\{|#{1,6}\s|[-*+]\s|\d+\.\s|>)/.test(lines[i+1]) &&
           !(lines[i+1].includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i+2] || ""))) paragraph.push(lines[++i]);
         out.push('<p>'+paragraph.map(inline).join("<br>")+'</p>');
       }
