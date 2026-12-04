@@ -128,7 +128,8 @@ function providerError(status) {
   if (status === 401) return failure("Hack Club AI klíč nerozpoznal. Zkontroluj, zda je zkopírovaný celý.",422);
   if (status === 403) return failure("Hack Club AI odmítl přístup. Zkontroluj stav účtu a případné ověření identity.",422);
   if (status === 402 || status === 429) return failure("Hack Club AI teď hlásí dosažený limit. Zkus to později.",429);
-  return failure("Hack Club AI teď požadavek nedokončil. Zkus to za chvíli znovu.",502);
+  if (status === 400 || status === 422) return failure("Hack Club AI požadavek nepřijal. Zkus kratší zprávu nebo jiný chat.",422);
+  return failure("Hack Club AI nevrátil odpověď. Můžeš zkusit místní Ollamu nebo pokračovat procvičováním.",502);
 }
 
 async function keyConnection(env, account, body) {
@@ -172,20 +173,28 @@ async function chat(env, account, body) {
     "Téma konverzace (pouze kontext): " + context;
   const headers = {Authorization:"Bearer "+new TextDecoder().decode(bytes),"Content-Type":"application/json"};
   const messages = [{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))];
-  const signal = AbortSignal.timeout(26000);
-  const requestCompletion = model => fetch(PROVIDER+"chat/completions",{
-    method:"POST",headers,body:JSON.stringify({model,messages,max_tokens:700}),
-    redirect:"error",signal
-  }).catch(()=>null);
-  let completion = await requestCompletion(PRIMARY_MODEL);
-  if ([404,502,503].includes(completion?.status)) {
-    await completion.body?.cancel().catch(()=>{});
-    completion = await requestCompletion(BACKUP_MODEL);
+  async function requestCompletion(model) {
+    try {
+      const response = await fetch(PROVIDER+"chat/completions",{
+        method:"POST",headers,body:JSON.stringify({model,messages,max_tokens:1100}),
+        redirect:"error",signal:AbortSignal.timeout(21000)
+      });
+      const result = await response.json().catch(()=>null);
+      const status = response.ok && Number.isInteger(result?.error?.code) ? result.error.code : response.status;
+      const answer = status === 200 ? result?.choices?.[0]?.message?.content : null;
+      return {status,answer:typeof answer === "string" ? answer.trim() : ""};
+    } catch (error) {
+      return {status:0,answer:"",issue:error.name};
+    }
   }
-  if (!completion?.ok) return providerError(completion?.status);
-  const answer = (await completion.json().catch(()=>null))?.choices?.[0]?.message?.content;
-  if (typeof answer !== "string" || !answer.trim()) return failure("Tentokrát nepřišla čitelná odpověď. Zkus položit otázku jinak.",502);
-  return json({answer:answer.trim()});
+  const primary = await requestCompletion(PRIMARY_MODEL);
+  if (primary.answer) return json({answer:primary.answer});
+  console.warn("Prizma AI · výchozí model",primary.status,primary.issue || "bez odpovědi");
+  if (![200,404,500,502,503,504].includes(primary.status)) return providerError(primary.status);
+  const backup = await requestCompletion(BACKUP_MODEL);
+  if (backup.answer) return json({answer:backup.answer});
+  console.warn("Prizma AI · záložní model",backup.status,backup.issue || "bez odpovědi");
+  return providerError(backup.status);
 }
 
 export default {
