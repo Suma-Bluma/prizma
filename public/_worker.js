@@ -134,7 +134,6 @@ async function keyConnection(env, account, body) {
   if (body.eligible !== true || !/^sk-hc-v1-[A-Za-z0-9_-]{8,200}$/.test(key)) {
     return failure("Vlož celý klíč Hack Club AI a potvrď, že splňuješ podmínky služby.",400);
   }
-  if (!await checkLimit(env,"key:"+account.id,6,900)) return failure("Příliš mnoho pokusů o připojení. Zkus to později.",429);
   const upstream = await fetch(PROVIDER+"stats",{
     headers:{Authorization:"Bearer "+key},redirect:"error",signal:AbortSignal.timeout(9000)
   }).catch(()=>null);
