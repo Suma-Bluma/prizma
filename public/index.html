@@ -16,6 +16,7 @@
       <div class="pv-brand"><span class="pv-mark" aria-hidden="true"></span>Prizma</div>
       <div class="pv-tools">
         <span id="pv-connected" hidden><i></i> Klíč připojen</span>
+        <button id="pv-sound" type="button" aria-pressed="true" aria-label="Zvukové efekty">Zvuk zapnutý</button>
         <button id="pv-theme" class="pv-square" type="button" aria-label="Zapnout světlý režim"><i data-lucide="sun" aria-hidden="true"></i></button>
         <button id="pv-intro-login" type="button" data-action="intro-login">Přihlásit se</button>
         <button id="pv-intro-register" class="pv-sign-in" type="button" data-action="intro-register">Zaregistrovat se</button>
@@ -346,6 +347,17 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   #prizma-navrh *, #prizma-navrh *::before { transition-duration:0s!important; transition-delay:0s!important; }
   #prizma-navrh .pv-slide[data-position="current"] .pv-spectrum { animation:none; }
 }
+#prizma-navrh .pv-thread .pv-fill { display:grid; gap:9px; padding:16px; max-width:540px; background:var(--surface); border:1px solid var(--line-strong); border-radius:15px; }
+#prizma-navrh .pv-fill label { display:grid; gap:8px; }
+#prizma-navrh .pv-fill input { width:100%; min-width:0; }
+#prizma-navrh .pv-fill [data-result="correct"] { color:var(--good); }
+#prizma-navrh .pv-fill [data-result="retry"] { color:var(--dim); }
+#prizma-navrh button { transition:background .22s ease,color .22s ease,border-color .22s ease,transform .28s cubic-bezier(.2,.8,.25,1),box-shadow .22s ease; }
+#prizma-navrh button:active:not(:disabled) { transform:scale(.97); }
+@media(prefers-reduced-motion:reduce) {
+  #prizma-navrh button { transition:none; }
+  #prizma-navrh button:active:not(:disabled) { transform:none; }
+}
 @media(forced-colors:active) {
   #prizma-navrh .pv-slide em.pv-spectrum { color:CanvasText; background:none; }
 }
@@ -448,6 +460,53 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   const drafts = new Map();
   const pendingMessages = new Set();
   const chatErrors = new Map();
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let audioContext;
+  let soundEnabled = true;
+  try { soundEnabled = localStorage.getItem("prizma-sound") !== "off"; } catch {}
+  const soundPatterns = {
+    tap:[[510,0,.065,.028]], navigate:[[468,0,.09,.028],[655,.038,.12,.021]],
+    send:[[490,0,.08,.033],[733,.038,.13,.025]], success:[[523,0,.12,.039],[659,.053,.15,.035],[880,.10,.21,.025]],
+    retry:[[392,0,.13,.035],[312,.055,.15,.026]]
+  };
+  function sound(kind) {
+    if (!soundEnabled) return;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return;
+    try {
+      audioContext ||= new Context();
+      const start = () => {
+        if (!soundEnabled || audioContext.state !== "running") return;
+        const time = audioContext.currentTime;
+        for (const [frequency,offset,duration,volume] of soundPatterns[kind]) {
+          const tone = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          const at = time + offset;
+          tone.type = "sine";
+          tone.frequency.value = frequency;
+          gain.gain.setValueAtTime(.0001,at);
+          gain.gain.exponentialRampToValueAtTime(volume,at+.013);
+          gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+          tone.connect(gain).connect(audioContext.destination);
+          tone.onended = () => { tone.disconnect(); gain.disconnect(); };
+          tone.start(at);
+          tone.stop(at+duration);
+        }
+      };
+      if (audioContext.state === "running") start();
+      else void audioContext.resume().then(start).catch(()=>{});
+    } catch {}
+  }
+  function updateSoundButton() {
+    const control = byId("sound");
+    control.textContent = soundEnabled ? "Zvuk zapnutý" : "Zvuk vypnutý";
+    control.setAttribute("aria-pressed",String(soundEnabled));
+  }
+  function enter(element) {
+    if (reducedMotion.matches || !element?.animate) return;
+    element.animate([{opacity:.4,transform:"translateY(7px)"},{opacity:1,transform:"translateY(0)"}],
+      {duration:255,easing:"cubic-bezier(.2,.78,.2,1)"});
+  }
   const threadKey = () => subject + "/" + selectedTopic;
   const currentTopic = () => practiceTopics[subject][selectedTopic];
   const activeStudyTopic = () => currentTopic() || practiceTopics[subject][0];
@@ -457,6 +516,29 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   const panel = (title, body) => '<section class="pv-panel"><h2>' + title + '</h2>' + body + '</section>';
   const button = (action, label, primary = false) => '<button type="button" data-action="' + action + '"' + (primary ? ' class="pv-primary"' : '') + '>' + label + '</button>';
   const actions = (...buttons) => '<div class="pv-actions">' + buttons.join("") + '</div>';
+  const normalized = value => String(value).trim().toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu,"").replace(/[.!?]+$/,"");
+  function newFill() {
+    const topic = activeStudyTopic();
+    const example = {
+      "Struktura atomu":["Záporně nabitá částice v elektronovém obalu se nazývá ___.","elektron"],
+      "Elektrický obvod":["Aby obvodem mohl procházet proud, musí být ___.","uzavřený"],
+      "Zlomky":["1/2 + 1/3 = ___","5/6"],
+      "Lineární rovnice":["V rovnici 3x + 5 = 20 má x hodnotu ___.","5"],
+      "Procenta":["Deset procent ze 120 je ___.","12"]
+    }[topic.title];
+    if (example) return {prompt:example[0],term:example[1],draft:"",result:"",message:""};
+    const term = topic.term.split(/[,·]/)[0].trim();
+    const definition = topic.detail.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu"),"___");
+    const prompt = definition.includes("___") ? definition : topic.detail + " Doplň pojem nebo příklad ze zápisu: ___.";
+    return {prompt,term,draft:"",result:"",message:""};
+  }
+  function renderFill(exercise,id) {
+    return '<form class="pv-fill" data-fill="' + id + '"><strong>Doplňovačka</strong><label>' + htmlText(exercise.prompt) +
+      '<input name="answer" placeholder="Doplň odpověď" maxlength="160" required autocomplete="off" value="' + htmlText(exercise.draft) + '"' +
+      (exercise.result === "correct" ? ' readonly' : '') + '></label>' +
+      (exercise.result === "correct" ? "" : '<div><button type="submit" class="pv-primary">Zkontrolovat</button></div>') +
+      '<p role="status" data-result="' + exercise.result + '">' + htmlText(exercise.message) + '</p></form>';
+  }
   function renderTopicGrid() {
     const cards = practiceTopics[subject].map((topic, index) =>
       '<button class="topic-card" type="button" data-topic="' + index + '"><div class="topic-image">' +
@@ -476,7 +558,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     return '<header class="pv-topic-header">' + button("back-topics","‹ Zpět na témata") +
       '<h1>' + htmlText(title) + '</h1></header><section class="pv-conversation" aria-label="Konverzace">' +
       '<div class="pv-thread" id="pv-thread" role="log">' + initial +
-      messages.map(({question, answer}) => '<p class="pv-message-own">' + htmlText(question) + '</p><p class="pv-message-reply">' + htmlText(answer) + '</p>').join("") +
+      messages.map(({question, answer, exercise},index) => '<p class="pv-message-own">' + htmlText(question) + '</p>' +
+        (exercise ? renderFill(exercise,index) : '<p class="pv-message-reply">' + htmlText(answer) + '</p>')).join("") +
       '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
       '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600">' +
       htmlText(drafts.get(key) || "") + '</textarea>' + button("photo", icon("paperclip") + "Přiložit fotku") +
@@ -497,9 +580,13 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const title = mode === "learn" ? currentTopic()?.title || name : modes[mode];
     const conversationOpen = mode === "learn" && Boolean(currentTopic() || subjectChat);
     const main = byId("main");
+    const context = (conversationOpen ? "conversation" : mode) + ":" + threadKey();
+    const switched = main.dataset.context !== context;
+    main.dataset.context = context;
     main.dataset.state = conversationOpen ? "conversation" : mode;
     if (conversationOpen) {
       main.innerHTML = renderConversation(title);
+      if (switched) enter(main.querySelector(".pv-thread"));
       refreshIcons();
       return;
     }
@@ -522,16 +609,19 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     }
     if (mode === "profile") markup += panel("Žák 9.A", '<p>Úroveň 3 · 260 XP</p><p class="pv-detail">Denní série 5 dní · odznak První test</p>');
     main.innerHTML = markup;
+    if (switched) enter(main);
     refreshIcons();
   }
-  function addMessage(question, answer, clearDraft = true) {
+  function addMessage(question, answer, clearDraft = true, exercise) {
     const key = threadKey();
     const messages = conversations.get(key) || [];
-    conversations.set(key, [...messages, {question, answer}]);
+    conversations.set(key, [...messages, {question, answer, exercise}]);
     if (clearDraft) drafts.delete(key);
     renderStudy();
     byId("draft").focus({preventScroll:true});
-    byId("thread").lastElementChild?.scrollIntoView({block:"nearest"});
+    const latest = byId("thread").lastElementChild;
+    enter(latest);
+    latest?.scrollIntoView({block:"nearest"});
   }
   function localStudyAnswer(question) {
     const topic = currentTopic();
@@ -547,11 +637,13 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   function show(view) {
     if (view === "study" && !session.account) view = "intro";
     if (view === "study" && !session.connected) { access = "key"; view = "access"; }
+    const entering = byId(view).hidden;
     ["study","intro","access"].forEach(name => { byId(name).hidden = name !== view; });
     byId("connected").hidden = view !== "study";
     byId("intro-login").hidden = view !== "intro" || Boolean(session.account);
     byId("intro-register").hidden = byId("intro-login").hidden;
     if (view === "access") renderAccess();
+    if (entering) enter(byId(view));
   }
   const guide = [
     {label:"Přihlášení", title:"Otevři Hack Club AI", content:'<p>V nové kartě otevři <a href="https://ai.hackclub.com/" target="_blank" rel="noopener noreferrer">Hack Club AI</a> a zvol přihlášení přes Hack Club. Použij svůj vlastní účet. Pokud služba zobrazí ověření identity, dokonči ho přímo tam.</p>'},
@@ -682,11 +774,36 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   }
   root.addEventListener("input", event => {
     if (event.target.id === "pv-draft") drafts.set(threadKey(), event.target.value);
+    const form = event.target.form;
+    if (form?.dataset.fill !== undefined) {
+      const entry = conversations.get(threadKey())?.[Number(form.dataset.fill)];
+      if (entry?.exercise) entry.exercise.draft = event.target.value;
+    }
   });
   root.addEventListener("submit", async event => {
     const form = event.target;
+    if (form.dataset.fill !== undefined) {
+      event.preventDefault();
+      const item = conversations.get(threadKey())?.[Number(form.dataset.fill)]?.exercise;
+      if (!item || item.result === "correct") return;
+      const input = form.elements.answer;
+      if (!input.value.trim()) return;
+      const correct = normalized(input.value) === normalized(item.term);
+      item.draft = input.value;
+      item.result = correct ? "correct" : "retry";
+      item.message = correct ? "Správně." : "Zkus to ještě jednou. Začíná na „" + item.term.slice(0,1) + "“.";
+      const feedback = form.querySelector("[role=status]");
+      feedback.dataset.result = item.result;
+      feedback.textContent = item.message;
+      if (correct) { input.readOnly = true; form.querySelector("button").hidden = true; }
+      else { input.focus(); input.select(); }
+      sound(correct ? "success" : "retry");
+      enter(feedback);
+      return;
+    }
     if (!["pv-auth-form","pv-key-form","pv-composer"].includes(form.id)) return;
     event.preventDefault();
+    sound("send");
     if (form.id === "pv-auth-form") {
       const fields = new FormData(form);
       await performAccess(access === "register" ? "register" : "login",{name:fields.get("name"),password:fields.get("password")});
@@ -701,6 +818,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const question = byId("draft").value.trim();
     if (!question || pendingMessages.has(key)) return;
     chatErrors.delete(key);
+    if (/dopl[nň]|dopl[nň]ova[cč]ku/i.test(question)) {
+      addMessage(question,"Doplňovačka k tématu.",true,newFill());
+      return;
+    }
     const savedAnswer = localStudyAnswer(question);
     if (savedAnswer) { addMessage(question,savedAnswer); return; }
     const identity = session.account?.name;
@@ -747,6 +868,14 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const target = event.target.closest("button");
     if (!target) return;
     const {view, action} = target.dataset;
+    if (target.id === "pv-sound") {
+      soundEnabled = !soundEnabled;
+      try { localStorage.setItem("prizma-sound",soundEnabled ? "on" : "off"); } catch {}
+      updateSoundButton();
+      sound("tap");
+      return;
+    }
+    if (target.type !== "submit") sound(view || action?.includes("slide") || target.dataset.subject !== undefined || target.dataset.mode || target.dataset.topic !== undefined ? "navigate" : "tap");
     if (view) { if (view === "access") access = "settings"; show(view); return; }
     if (target.id === "pv-theme") {
       root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
@@ -766,6 +895,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (action === "guide-next" || action === "guide-prev" || action === "guide-skip") {
       guideStep = action === "guide-skip" ? guide.length - 1 : Math.max(0,Math.min(guide.length - 1,guideStep + (action === "guide-next" ? 1 : -1)));
       renderAccess();
+      enter(byId("access-content"));
       return;
     }
     if (action === "replace-key") { access = "key"; guideStep = 0; renderAccess(); return; }
@@ -816,6 +946,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (action === "back-topics") window.scrollTo(0, topicListScroll);
   });
   mountSlides();
+  updateSoundButton();
   renderSlide();
   renderStudy();
   show("intro");

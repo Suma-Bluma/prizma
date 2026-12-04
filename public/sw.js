@@ -1,4 +1,4 @@
-const CACHE = "prizma-v5";
+const CACHE = "prizma-v6";
 const FILES = ["./", "./index.html", "./temata.js", "./ilustrace.js", "./manifest.webmanifest", "./ikona-192.png", "./ikona-512.png",
   "./navod-prihlaseni.jpg", "./navod-vytvoreni.jpg", "./navod-overeni.jpg"];
 
