@@ -363,7 +363,6 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   #prizma-navrh .pv-slide em.pv-spectrum { color:CanvasText; background:none; }
 }
 </style>
-<script src="./temata.js"></script>
 <script src="./ilustrace.js"></script>
 <script src="./ulohy.js"></script>
 <script>
@@ -427,34 +426,26 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
         '<div class="pv-bars-labels"><span>65 %</span><span>72 %</span><span>82 %</span><span>92 %</span></div>')
     }
   ];
-  const extraTopics = [
-    [["Větné členy","Přísudek","Přísudek obvykle vyjadřuje, co podmět dělá nebo co se s ním děje."],["Vedlejší věty","Vedlejší věta příslovečná","Větou příslovečnou časovou odpovídáš na otázku Kdy?"]],
-    [["Lineární rovnice","Ekvivalentní úprava","Při úpravě rovnice udělej stejnou operaci na obou stranách."],["Procenta","Jedno procento","Jedno procento je jedna setina základu."]],
-    [["Časování sloves","Pravidelná slovesa","Ke kmeni pravidelného slovesa připoj koncovku podle osoby."]],
-    [["Elektrický odpor","Ohmův zákon","Při stálém odporu se proud zvětšuje úměrně napětí."]],
-    [["Právní stát","Dělba moci","Státní moc se dělí na zákonodárnou, výkonnou a soudní."]],
-    [["Genetika","Gen","Gen je úsek DNA, který nese dědičnou informaci."]],
-    [["První světová válka","Příměří","Příměří bylo podepsáno 11. listopadu 1918."]],
-    [["Atomy a prvky","Protonové číslo","Protonové číslo udává počet protonů v jádře atomu."]],
-    [["Nepravidelná slovesa","Take","Minulý čas slovesa take je took."]]
-  ];
-  const practiceTopics = subjects.map((entry, index) => {
-    const [title, term, detail] = entry.slice(3);
-    const first = index === 7 ? [] : [...extraTopics[index], [title, term, detail]];
-    const last = index === 7 ? [...extraTopics[index], [title, term, detail]] : [];
-    return [...first, ...window.prizmaTopics[index], ...last].map(([topicTitle, topicTerm, topicDetail, kind], position) => {
-      const currentResults = [[92, 82], [76, 80], [95, 90], [88, 85], [84, 80]];
-      const date = position === 0 ? "2. 12." : 31 - position + ". 11.";
-      return {
-        title: topicTitle, term: topicTerm, detail: topicDetail, kind, notes: date,
-        attempts: currentResults[position % currentResults.length].map((score, attempt) => ({
-          score, date: attempt ? 17 - position + ". 11." : date
-        }))
-      };
-    });
-  });
+  let practiceTopics = subjects.map(()=>[]);
+  const topicStorageKey = () => "prizma-temata:" + session.account?.name;
+  function loadTopics() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(topicStorageKey()));
+      practiceTopics = subjects.map((_,index)=>Array.isArray(saved?.[index]) ? saved[index] : []);
+    } catch { practiceTopics = subjects.map(()=>[]); }
+    selectedTopic = -1;
+    subjectChat = false;
+  }
+  function topicKind(title) {
+    const name = normalized(title);
+    return [[/atom|proton|neutron|elektronovy obal/,"atom"],[/molekul/,"molecule"],
+      [/elektricky obvod|zapojeni|ohm/,"circuit"],[/trojuheln|pythagor/,"triangle"],
+      [/graf|umernost|funkce/,"graph"],[/vlneni|zvukove vln/,"wave"],
+      [/krychle|objem krych/,"cube"],[/periodick.*tabulk/,"periodic"]]
+      .find(([pattern])=>pattern.test(name))?.[1] || "cover";
+  }
   let mode = "learn", subject = 0, selectedTopic = -1;
-  let subjectChat = false, topicListScroll = 0;
+  let subjectChat = false, topicListScroll = 0, addingTopic = false;
   let slide = 0, access = "login", test = "idle", format = "A/B/C/D";
   let session = {account:null,connected:false,cloud:null}, guideStep = 0, accessBusy = false;
   const practiceRuns = new Map(), testResults = new Map();
@@ -657,6 +648,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   },1000);
   function newFill() {
     const topic = activeStudyTopic();
+    if (!topic) return null;
     const example = {
       "Struktura atomu":["Záporně nabitá částice v elektronovém obalu se nazývá ___.","elektron"],
       "Elektrický obvod":["Aby obvodem mohl procházet proud, musí být ___.","uzavřený"],
@@ -665,6 +657,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       "Procenta":["Deset procent ze 120 je ___.","12"]
     }[topic.title];
     if (example) return {prompt:example[0],term:example[1],draft:"",result:"",message:""};
+    if (!topic.detail) return null;
     const term = topic.term.split(/[,·]/)[0].trim();
     const definition = topic.detail.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu"),"___");
     const prompt = definition.includes("___") ? definition : topic.detail + " Doplň pojem nebo příklad ze zápisu: ___.";
@@ -681,13 +674,20 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const cards = practiceTopics[subject].map((topic, index) =>
       '<button class="topic-card" type="button" data-topic="' + index + '"><div class="topic-image">' +
       window.prizmaIllustration(topic, htmlText) + '</div><span class="topic-card-copy"><strong>' + htmlText(topic.title) +
-      '</strong><small>Studijní zápis</small></span></button>').join("");
-    return '<div class="topic-toolbar"><h2>Probraná témata</h2>' + button("subject-chat", "Otevřít chat předmětu") +
-      '</div><div class="topic-grid">' + cards + '</div>';
+      '</strong></span></button>').join("");
+    const form = addingTopic ? '<form id="pv-topic-form" class="pv-panel"><label class="pv-field">Název tématu' +
+      '<input name="title" required maxlength="90" placeholder="Například elektrické obvody"></label>' +
+      '<label class="pv-field">Moje poznámka (volitelná)<input name="detail" maxlength="400"></label>' +
+      '<p class="pv-form-message" role="status"></p>' +
+      actions('<button class="pv-primary" type="submit">Vytvořit téma</button>') + '</form>' : "";
+    return '<div class="topic-toolbar"><h2>Moje témata</h2>' + actions(button("new-topic","Nové téma",true),button("subject-chat","Otevřít chat předmětu")) +
+      '</div>' + form + (cards ? '<div class="topic-grid">' + cards + '</div>' :
+        '<p class="pv-panel">Zatím tu nemáš žádné téma. Přidej, co právě probíráš.</p>');
+
   }
   function renderConversation(title) {
     const topic = currentTopic();
-    const initial = topic ? '<article class="pv-message-reply pv-note"><strong>' + htmlText(topic.term) +
+    const initial = topic?.detail ? '<article class="pv-message-reply pv-note"><strong>' + htmlText(topic.term) +
       '</strong><p>' + htmlText(topic.detail) + '</p><time>' + htmlText(topic.notes) + '</time></article>'
       : '<p class="pv-message-reply">Na čem dnes pracuješ?</p>';
     const key = threadKey();
@@ -734,7 +734,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       (mode === "learn" ? '<span aria-hidden="true" class="pv-dot" style="--dot:' + accent + '"></span>' : '') + '<h1>' + title + '</h1></div></div>';
     if (mode === "learn") markup += renderTopicGrid();
     if (mode === "practice" || mode === "test") markup += renderAssessment(name);
-    if (mode === "practice") {
+    if (mode === "practice" && activeStudyTopic()?.detail) {
       const {title, term, detail} = activeStudyTopic();
       markup += '<details class="pv-assessment pv-flash"><summary>Kartička · ' + htmlText(title) + '</summary><strong>' +
         htmlText(term) + '</strong><p>' + htmlText(detail) + '</p></details>';
@@ -763,7 +763,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       return attempts.length ? "Výsledky testů z tohoto předmětu\n" +
         attempts.map(({score,date})=>date + " · " + score + " %").join("\n") : "V této relaci ještě nemáš dokončený test z tohoto předmětu.";
     }
-    if (topic && /zapis|poznamk|shrnut|shrn/.test(text)) return topic.term + "\n" + topic.detail;
+    if (topic?.detail && /zapis|poznamk|shrnut|shrn/.test(text)) return topic.term + "\n" + topic.detail;
     return null;
   }
   function show(view) {
@@ -940,6 +940,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     setAccessMessage("Chvilku strpení…");
     try {
       session = await api(action,data);
+      if (action === "login" || action === "register") loadTopics();
       if (action === "logout") {
         nextAfterLogin = "";
         provider = "";
@@ -973,6 +974,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       const restored = await api("session");
       if (session.account || accessBusy) return;
       session = restored;
+      if (session.account) { loadTopics(); renderStudy(); }
       if (session.account) show("study");
     } catch {
       return;
@@ -1016,6 +1018,27 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   });
   root.addEventListener("submit", async event => {
     const form = event.target;
+    if (form.id === "pv-topic-form") {
+      event.preventDefault();
+      const fields = new FormData(form);
+      const title = String(fields.get("title")).trim();
+      const detail = String(fields.get("detail")).trim();
+      const status = form.querySelector("[role=status]");
+      if (!title) { status.textContent = "Zadej název tématu."; return; }
+      if (practiceTopics[subject].some(topic=>normalized(topic.title) === normalized(title))) {
+        status.textContent = "Téma s tímhle názvem už máš."; return;
+      }
+      const updated = practiceTopics.map((topics,index)=>index === subject ?
+        [...topics,{title,term:title,detail,kind:topicKind(title),notes:new Date().toLocaleDateString("cs-CZ")}] : topics);
+      try { localStorage.setItem(topicStorageKey(),JSON.stringify(updated)); }
+      catch { status.textContent = "Téma se nepodařilo uložit v prohlížeči."; return; }
+      practiceTopics = updated;
+      addingTopic = false;
+      sound("success");
+      renderStudy();
+      root.querySelector(".topic-card:last-child")?.focus();
+      return;
+    }
     if (form.id === "pv-practice-form" || form.id === "pv-test-form") {
       event.preventDefault();
       const value = String(new FormData(form).get("answer") || "").trim();
@@ -1086,8 +1109,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (!question || pendingMessages.has(key)) return;
     chatErrors.delete(key);
     if (/dopl[nň]|dopl[nň]ova[cč]ku/i.test(question)) {
-      addMessage(question,"Doplňovačka k tématu.",true,newFill());
-      return;
+      const exercise = newFill();
+      if (exercise) { addMessage(question,"Doplňovačka k tématu.",true,exercise); return; }
     }
     const savedAnswer = localStudyAnswer(question);
     if (savedAnswer) { addMessage(question,savedAnswer); return; }
@@ -1259,6 +1282,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (!action && !selection.mode && selection.subject === undefined && selection.topic === undefined) return;
     if (selection.mode) mode = selection.mode;
     if (selection.subject !== undefined) {
+      addingTopic = false;
       subject = Number(selection.subject);
       selectedTopic = -1;
       subjectChat = false;
@@ -1270,6 +1294,12 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       selectedTopic = Number(selection.topic);
       mode = "learn";
       test = "idle";
+    }
+    if (action === "new-topic") {
+      addingTopic = !addingTopic;
+      renderStudy();
+      root.querySelector("#pv-topic-form input")?.focus();
+      return;
     }
     if (action === "subject-chat") { topicListScroll = window.scrollY; subjectChat = true; }
     if (action === "back-topics") { selectedTopic = -1; subjectChat = false; test = "idle"; }

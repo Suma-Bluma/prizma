@@ -1,5 +1,19 @@
 // Jednoduchá výuková schémata. Obsah a popisky jsou součástí webu i offline.
 window.prizmaIllustration = function (topic, escapeText) {
+  if (topic.kind === "cover") {
+    const seed = Array.from(topic.title).reduce((hash,letter)=>Math.imul(hash,31)+letter.codePointAt(0),0) >>> 0;
+    const angle = seed % 50 - 25;
+    const initials = topic.title.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join("").toLocaleUpperCase("cs");
+    const stars = Array.from({length:6},(_,index)=>{
+      const shift = Math.imul(seed+index,2654435761) >>> 0;
+      return '<circle cx="' + (26+shift%270) + '" cy="' + (18+(shift>>>9)%96) + '" r="' + (2+shift%4) + '"/>';
+    }).join("");
+    return '<svg viewBox="0 0 320 132" class="topic-illustration" aria-hidden="true">' +
+      '<g class="topic-fill" opacity=".34">' + stars + '</g><g class="topic-orbit" transform="rotate(' + angle +
+      ' 160 66)"><ellipse cx="160" cy="66" rx="100" ry="33"/><ellipse cx="160" cy="66" rx="78" ry="50"/></g>' +
+      '<rect class="topic-stroke topic-matte" x="125" y="34" width="70" height="64" rx="14"/>' +
+      '<text class="topic-svg-form" x="160" y="76">' + escapeText(initials) + '</text></svg>';
+  }
   const drawing = {
     atom: `<g class="topic-orbit">
       <ellipse cx="145" cy="68" rx="66" ry="31"/>

@@ -1,5 +1,5 @@
-const CACHE = "prizma-v8";
-const FILES = ["./", "./index.html", "./temata.js", "./ilustrace.js", "./manifest.webmanifest", "./ikona-192.png", "./ikona-512.png",
+const CACHE = "prizma-v9";
+const FILES = ["./", "./index.html", "./ilustrace.js", "./manifest.webmanifest", "./ikona-192.png", "./ikona-512.png",
   "./navod-prihlaseni.jpg", "./navod-vytvoreni.jpg", "./navod-overeni.jpg", "./studium.css", "./ulohy.js", "./ai-prohlizec.js", "./ai-vlakno.js"];
 
 self.addEventListener("install", event => {
