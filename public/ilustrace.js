@@ -1,20 +1,25 @@
 // Jednoduchá výuková schémata. Obsah a popisky jsou součástí webu i offline.
 window.prizmaIllustration = function (topic, escapeText) {
+  const subjectMotifs = ["writing","math","speech","circuit","civic","leaf","history","molecule","speech"];
   if (topic.kind === "cover") {
-    const seed = Array.from(topic.title).reduce((hash,letter)=>Math.imul(hash,31)+letter.codePointAt(0),0) >>> 0;
-    const angle = seed % 50 - 25;
-    const initials = topic.title.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join("").toLocaleUpperCase("cs");
-    const stars = Array.from({length:6},(_,index)=>{
-      const shift = Math.imul(seed+index,2654435761) >>> 0;
-      return '<circle cx="' + (26+shift%270) + '" cy="' + (18+(shift>>>9)%96) + '" r="' + (2+shift%4) + '"/>';
-    }).join("");
-    return '<svg viewBox="0 0 320 132" class="topic-illustration" aria-hidden="true">' +
-      '<g class="topic-fill" opacity=".34">' + stars + '</g><g class="topic-orbit" transform="rotate(' + angle +
-      ' 160 66)"><ellipse cx="160" cy="66" rx="100" ry="33"/><ellipse cx="160" cy="66" rx="78" ry="50"/></g>' +
-      '<rect class="topic-stroke topic-matte" x="125" y="34" width="70" height="64" rx="14"/>' +
-      '<text class="topic-svg-form" x="160" y="76">' + escapeText(initials) + '</text></svg>';
+    return window.prizmaIllustration({...topic,kind:subjectMotifs[topic.subject] || "writing",generic:true},escapeText);
   }
   const drawing = {
+    capital: `<g class="topic-orbit"><rect x="41" y="21" width="238" height="90" rx="16"/><path d="M160 35v62M59 85h80m42 0h80"/></g>
+      <g class="topic-svg-form"><text x="101" y="73" style="font-size:45px">A</text><text x="219" y="73" style="font-size:45px">a</text></g>
+      <g class="topic-svg-label" text-anchor="middle"><text x="101" y="103">Praha</text><text x="219" y="103">město</text></g>`,
+    writing: `<g class="topic-stroke"><rect x="84" y="24" width="106" height="87" rx="10"/><path d="M105 48h58m-58 17h42m-42 17h29m42 2 47-49 10 10-48 49-14 4z"/></g>`,
+    math: `<g class="topic-orbit"><rect x="49" y="29" width="222" height="74" rx="14"/><path d="M121 39v54m79-54v54"/></g>
+      <g class="topic-svg-form"><text x="84" y="75">+</text><text x="160" y="75">x²</text><text x="235" y="75">=</text></g>`,
+    fraction: `<g class="topic-orbit"><circle cx="105" cy="65" r="37"/><path d="M105 28v74m-37-37h74"/></g>
+      <path d="M105 65V28a37 37 0 0 1 37 37z" class="topic-fill" opacity=".7"/><text x="209" y="74" class="topic-svg-form">¼</text>`,
+    speech: `<g class="topic-stroke"><path d="M58 31h133v43h-81L89 92V74H58zm83 53h65l23 18V84h32V43h-58M80 49h80M80 61h49"/></g>`,
+    civic: `<g class="topic-stroke"><path d="M81 101h158m-139 0V57m40 44V57m40 44V57m40 44V57M81 55l79-32 79 32z"/></g>`,
+    cell: `<path class="topic-orbit" d="M82 61c0-34 74-44 115-27 53 21 45 63-10 73-43 8-105-11-105-46z"/>
+      <circle cx="160" cy="66" r="21" class="topic-stroke"/><circle cx="160" cy="66" r="6" class="topic-fill"/><path d="M109 64q14-19 22-4m62 28q10-11 20-9" class="topic-stroke"/>`,
+    leaf: `<g class="topic-stroke"><path d="M94 94c-16-48 25-71 121-64-15 52-59 80-121 64zm-11 13 98-59m-58 36 2-23m23 10 28 3"/></g>`,
+    history: `<g class="topic-stroke"><path d="M108 22h104m-104 88h104m-91-88c0 26 21 33 39 44-18 10-39 18-39 44m78-88c0 26-21 33-39 44 18 10 39 18 39 44m-58-13 19-16 19 16z"/></g>`,
+    map: `<g class="topic-stroke"><path d="m65 36 62-13 65 15 63-13v72l-63 13-65-15-62 13zm62-13v72m65-57v72"/><path d="M89 76q31-38 69-12t68-11" stroke-dasharray="4 6"/></g>`,
     atom: `<g class="topic-orbit">
       <ellipse cx="145" cy="68" rx="66" ry="31"/>
       <ellipse cx="145" cy="68" rx="66" ry="31" transform="rotate(58 145 68)"/>
@@ -54,6 +59,6 @@ window.prizmaIllustration = function (topic, escapeText) {
   if (!drawing) {
     return '<div class="topic-concept" aria-hidden="true"><span>' + escapeText(topic.term) + '</span></div>';
   }
-  const label = topic.kind === "atom" ? "Schéma atomu s označeným protonem, neutronem a elektronem" : "Schéma: " + topic.title;
+  const label = topic.generic ? "Ilustrace předmětu" : topic.kind === "atom" ? "Schéma atomu s označeným protonem, neutronem a elektronem" : "Schéma: " + topic.title;
   return '<svg viewBox="0 0 320 132" class="topic-illustration" role="img" aria-label="' + escapeText(label) + '">' + drawing + '</svg>';
 };

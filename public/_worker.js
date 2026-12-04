@@ -194,6 +194,8 @@ async function chat(env, account, body) {
   const context = typeof body.topic === "string" ? body.topic.slice(0,250) : "";
   const system = "Pomáháš žákovi 9. třídy s učením. Piš česky, srozumitelně a přiměřeně věku. " +
     "Vysvětluj postup a případně přidej příklad. Nevymýšlej si osobní výsledky ani předchozí znalosti žáka. " +
+    "Pokud je téma uvedené a žák chce vysvětlení, začni v tomto tématu a neptej se znovu na jeho název. " +
+    "Když žák žádá strukturovaný výstup v JSON pro cvičení, vrať jen požadovaný JSON. " +
     "Téma konverzace (pouze kontext): " + context;
   const messages = [{role:"system",content:system},...body.messages.map(({role,content})=>({role,content}))];
   if (body.provider === "cloud") return cloudChat(env,account,messages);

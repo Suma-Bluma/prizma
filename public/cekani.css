@@ -1,0 +1,58 @@
+#prizma-navrh .pv-waiting {
+  display: flex; align-items: center; gap: 14px; align-self: flex-start;
+  padding: 9px 16px 9px 10px; min-height: 66px; width: fit-content; max-width: 100%;
+  color: var(--fg); border: 1px solid color-mix(in srgb,var(--edge) 34%,var(--line));
+  border-radius: 17px; background: color-mix(in srgb,var(--edge) 6%,var(--surface));
+}
+#prizma-navrh .pv-waiting-copy { display:grid; gap:3px; min-width:0; }
+#prizma-navrh .pv-waiting-copy small { color:var(--dim); }
+#prizma-navrh .pv-loader { display:grid; place-items:center; flex:none; width:52px; height:52px; color:var(--edge); }
+#prizma-navrh .pv-loader svg { width:100%; height:100%; overflow:visible; stroke:currentColor; fill:none; }
+#prizma-navrh .pv-loader-track { opacity:.24; }
+#prizma-navrh .pv-loader-orbit { stroke-width:2.5; stroke-linecap:round; stroke-dasharray:53 130; transform-origin:center; animation:pv-orbit 1.8s linear infinite; }
+#prizma-navrh .pv-loader-secondary { stroke-width:1.5; opacity:.55; stroke-dasharray:15 30 3 109; animation:pv-orbit 2.9s linear infinite reverse; }
+#prizma-navrh .pv-loader-motif { stroke-linecap:round; stroke-linejoin:round; stroke-width:1.75; }
+#prizma-navrh .pv-loader[data-intensity="vivid"] .pv-loader-orbit { filter:drop-shadow(0 0 3px currentColor); }
+#prizma-navrh .pv-loader[data-intensity="soft"] .pv-loader-secondary,
+#prizma-navrh .pv-loader[data-style="ring"] .pv-loader-secondary { display:none; }
+#prizma-navrh .pv-loader[data-style="prism"] .pv-loader-motif { transform-origin:center; animation:pv-prism-breathe 2.25s ease-in-out infinite; }
+#prizma-navrh .pv-phase { transform-origin:center; animation:pv-motif-a 4.8s ease-in-out infinite; }
+#prizma-navrh .pv-phase-second { opacity:0; animation-name:pv-motif-b; }
+#prizma-navrh .pv-liquid { transform-origin:center; animation:pv-liquid 1s ease-in-out infinite alternate; }
+#prizma-navrh .pv-bubble { animation:pv-bubble 1s ease-out infinite; }
+#prizma-navrh .pv-bubble-late { animation-delay:.38s; }
+@keyframes pv-orbit { to { transform:rotate(360deg); } }
+@keyframes pv-prism-breathe { 50% { transform:scale(.8); opacity:.63; } }
+@keyframes pv-motif-a {
+  0%,100% { opacity:1; transform:none; }
+  36% { opacity:1; transform:none; }
+  48%,89% { opacity:0; transform:translateY(-3px) scale(.8); }
+}
+@keyframes pv-motif-b {
+  0%,35%,100% { opacity:0; transform:translateY(3px) scale(.8); }
+  50%,82% { opacity:1; transform:none; }
+  95% { opacity:0; transform:translateY(-3px) scale(.8); }
+}
+@keyframes pv-liquid { to { transform:rotate(10deg) translateY(-2px); } }
+@keyframes pv-bubble { from { opacity:0; } 30% { opacity:1; } to { opacity:0; transform:translateY(-9px); } }
+#prizma-navrh .pv-personal-fieldset {
+  min-width:0; margin:0; padding:14px; display:grid; gap:12px; border:1px solid var(--line); border-radius:15px;
+}
+#prizma-navrh .pv-personal-fieldset legend { padding:0 6px; font-weight:800; }
+#prizma-navrh .pv-personal-fields { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+#prizma-navrh .pv-wait-preview .pv-waiting { min-width:min(100%,240px); }
+#prizma-navrh .pv-wait-preview { --edge:var(--preview-accent,var(--accent)); }
+#prizma-navrh .pv-topic-tile { position:relative; min-width:0; }
+#prizma-navrh .pv-topic-tile .topic-card { width:100%; height:100%; -webkit-touch-callout:none; user-select:none; }
+#prizma-navrh .pv-topic-more { position:absolute; top:8px; right:8px; width:42px; height:42px; padding:0; font-size:22px; background:var(--surface); }
+#prizma-navrh .pv-topic-menu { position:fixed; z-index:30; padding:6px; border:1px solid var(--line-strong); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); }
+#prizma-navrh .pv-topic-menu button { width:100%; }
+#prizma-navrh[data-text-size="large"] .pv-thread { font-size:17px; }
+#prizma-navrh[data-text-size="large"] .pv-composer textarea { font-size:17px; }
+#prizma-navrh[data-density="compact"] .pv-thread { gap:9px; }
+#prizma-navrh[data-density="compact"] :is(.pv-message-own,.pv-message-reply) { padding-block:8px; }
+#prizma-navrh[data-motion="quiet"] .pv-loader :is(.pv-loader-orbit,.pv-loader-motif,.pv-phase,.pv-liquid,.pv-bubble) { animation:none; }
+#prizma-navrh[data-motion="quiet"] .pv-confetti { display:none; }
+@media(prefers-reduced-motion:reduce) {
+  #prizma-navrh .pv-loader :is(.pv-loader-orbit,.pv-loader-motif,.pv-phase,.pv-liquid,.pv-bubble) { animation:none; }
+}
