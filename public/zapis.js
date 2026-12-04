@@ -54,7 +54,7 @@
   function illustration(source) {
     let data;
     try { data = JSON.parse(source); } catch { return ""; }
-    if (!data || !["atom","molecule","circuit","triangle","fraction","cell","leaf","capital","map"].includes(data.motiv) ||
+    if (!data || !["dna","atom","molecule","circuit","triangle","fraction","cell","leaf","capital","map"].includes(data.motiv) ||
       typeof data.nazev !== "string" || !data.nazev.trim() || data.nazev.length > 100) return "";
     return '<figure class="pv-note-illustration">' +
       window.prizmaIllustration({kind:data.motiv,title:data.nazev,term:""},escape) +
@@ -76,13 +76,14 @@
     for (let i=0;i<lines.length;i++) {
       const line = lines[i];
       if (!line.trim()) continue;
-      const fence = line.trim().match(/^\x60{3}([\w-]*)\s*$/);
+    const fence = line.trim().match(/^\x60{3}([\w-]*)\s*$/);
       if (fence) {
         const content = [];
         while (++i<lines.length && !/^\s*\x60{3}\s*$/.test(lines[i])) content.push(lines[i]);
         const source = content.join("\n");
-        out.push((fence[1]==="graf" && chart(source)) || (fence[1]==="obrazek" && illustration(source)) ||
-          '<pre><code>'+escape(source)+'</code></pre>');
+        const isImage = fence[1]==="obrazek" || (["","json"].includes(fence[1]) && /^\s*\{\s*"motiv"\s*:/.test(source));
+        if (isImage) out.push(illustration(source) || '<p>Pro tento motiv zatím není k dispozici schéma.</p>');
+        else out.push((fence[1]==="graf" && chart(source)) || '<pre><code>'+escape(source)+'</code></pre>');
         continue;
       }
       if (line.includes("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i+1] || "")) {

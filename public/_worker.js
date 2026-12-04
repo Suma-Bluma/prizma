@@ -244,7 +244,8 @@ async function chat(env, account, body) {
     "Uváděj pouze doložená čísla nebo jasně označené ilustrační hodnoty. U jednoduché otázky stačí krátká odpověď. " +
     "Pro studijní obrázek napiš na nový řádek \x60\x60\x60obrazek, další řádek je JSON " +
     '{"motiv":"atom","nazev":"Stavba atomu"} a poslední řádek tvoří tři zpětné apostrofy. ' +
-    "Motivy: atom, molecule (molekula vody), circuit, triangle, fraction, cell, leaf, capital (velká písmena), map. Vyber jen odpovídající motiv. " +
+    "Dostupné motivy: dna, atom, molecule (molekula vody), circuit, triangle, fraction, cell, leaf, capital (velká písmena), map. " +
+    "Pro strukturu DNA použij dna. Jde o výuková schémata. Nikdy je neoznačuj za fotografie a nevymýšlej další motivy. " +
     "Preference běžných odpovědí: Grafy a tabulky: " + frequency(body.visuals?.charts) +
     ". Obrázky: " + frequency(body.visuals?.images) + ". Emoji: " + frequency(body.visuals?.emoji) +
     ". U emoji při vysoké četnosti použij maximálně čtyři. Výslovné zadání žáka má přednost. " +

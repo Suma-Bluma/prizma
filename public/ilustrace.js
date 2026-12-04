@@ -5,6 +5,12 @@ window.prizmaIllustration = function (topic, escapeText) {
     return window.prizmaIllustration({...topic,kind:subjectMotifs[topic.subject] || "writing",generic:true},escapeText);
   }
   const drawing = {
+    dna: `<g stroke-width="1.5" opacity=".58" stroke="currentColor">
+      <path d="M37 37v48m19-51v54m19-45v36m38-33v30m19-43v56m19-49v42m38-39v36m19-46v55m19-48v42m38-41v40m19-48v56"/>
+      </g><g fill="none" stroke-width="4" stroke-linecap="round">
+      <path stroke="currentColor" d="M24 61C44 24 61 24 81 61S118 98 138 61 175 24 195 61 232 98 252 61 289 24 302 51"/>
+      <path stroke="currentColor" opacity=".65" d="M24 61C44 98 61 98 81 61S118 24 138 61 175 98 195 61 232 24 252 61 289 98 302 71"/>
+      </g><text x="160" y="115" class="topic-svg-label" text-anchor="middle">Páry bází · A–T a C–G</text>`,
     capital: `<g class="topic-orbit"><rect x="41" y="21" width="238" height="90" rx="16"/><path d="M160 35v62M59 85h80m42 0h80"/></g>
       <g class="topic-svg-form"><text x="101" y="73" style="font-size:45px">A</text><text x="219" y="73" style="font-size:45px">a</text></g>
       <g class="topic-svg-label" text-anchor="middle"><text x="101" y="103">Praha</text><text x="219" y="103">město</text></g>`,
