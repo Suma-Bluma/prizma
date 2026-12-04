@@ -480,6 +480,8 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   const conversations = new Map();
   const drafts = new Map();
   const pendingMessages = new Map();
+  let thinkingMode = "normal";
+  try { if (localStorage.getItem("prizma-premysleni") === "extra") thinkingMode = "extra"; } catch {}
   const chatErrors = new Map();
   const historyStorageKey = () => "prizma-studium:" + session.account?.name;
   function saveStudyHistory() {
@@ -842,13 +844,32 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '<p class="pv-panel">Zatím tu nemáš žádné zobrazené téma. Přidej, co právě probíráš.</p>');
 
   }
-  function waitingCard(label, index, preview = false) {
+  function waitingCard(label, index, preview = false, phase = "") {
     const motif = preferences.loader === "subject" ? window.prizmaWaitingMotif(index) : "";
-    return '<div class="pv-waiting"' + (preview ? "" : ' role="status"') + '>' +
+    return '<div class="pv-waiting" data-phase="' + phase + '"' + (preview ? "" : ' role="status"') + '>' +
       window.prizmaWaiting(index,preferences.loader,preferences.intensity) +
       '<span class="pv-waiting-copy"><strong>' + htmlText(label) + '</strong>' +
       (motif ? '<small aria-hidden="true">' + htmlText(motif) + '</small>' : "") + '</span></div>';
   }
+  function renderThinkingMode() {
+    return '<div class="pv-thinking-picker"><span id="pv-thinking-label">Přemýšlení</span>' +
+      '<div class="pv-thinking" data-selected="' + thinkingMode + '" role="group" aria-labelledby="pv-thinking-label">' +
+      '<span class="pv-thinking-highlight" aria-hidden="true"></span>' +
+      [["normal","Normální"],["extra","Extra"]].map(([value,label])=>
+        '<button type="button" data-thinking="' + value + '" aria-pressed="' + (thinkingMode === value) + '">' + label + '</button>').join("") +
+      '</div><p class="pv-detail" id="pv-thinking-detail">' + thinkingDescription() + '</p></div>';
+  }
+  function thinkingDescription() {
+    return thinkingMode === "extra" ? "Druhý průchod zkontroluje zadání, fakta a výpočty. Čerpá jeden požadavek navíc." : "Přímá odpověď Qwenu.";
+  }
+  function renderPending(pending) {
+    const label = pending.phase === "review" ? "Qwen kontroluje odpověď…" :
+      pending.provider === "cloud" ? "Qwen odpovídá…" : "Připravuji odpověď…";
+    return waitingCard(label,subject,false,pending.phase);
+  }
+  const reviewNote = state => state ?
+    '<small class="pv-review-note" data-complete="' + (state === "done") + '">' +
+    (state === "done" ? "✓ Druhá kontrola dokončena" : "Druhá kontrola se nedokončila · první odpověď") + '</small>' : "";
   function refreshWaitingPreview() {
     const preview = byId("wait-preview");
     if (!preview) return;
@@ -880,18 +901,18 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const key = threadKey();
     const messages = conversations.get(key) || [];
     const pending = pendingMessages.get(key);
-    const waiting = pending ? '<p class="pv-message-own">' + htmlText(pending.question) + '</p>' +
-      waitingCard(pending.provider === "cloud" ? "Qwen odpovídá…" : "Připravuji odpověď…",subject) : "";
+    const waiting = pending ? '<p class="pv-message-own">' + htmlText(pending.question) + '</p>' + renderPending(pending) : "";
     return '<header class="pv-topic-header">' + actions(button("back-topics","‹ Zpět na témata"),
       topic ? button("topic-test","Test z tohoto tématu") : "") +
       '<h1>' + htmlText(title) + '</h1></header><section class="pv-conversation" aria-label="Konverzace">' +
       '<div class="pv-thread" id="pv-thread" role="log">' + initial +
-      messages.map(({question, answer, exercise},index) => '<p class="pv-message-own">' + htmlText(question) + '</p>' +
-        (exercise ? renderFill(exercise,index) : '<p class="pv-message-reply">' + htmlText(answer) + '</p>')).join("") + waiting +
+      messages.map(({question, answer, exercise,review},index) => '<p class="pv-message-own">' + htmlText(question) + '</p>' +
+        (exercise ? renderFill(exercise,index) : '<p class="pv-message-reply">' + htmlText(answer) + reviewNote(review) + '</p>')).join("") + waiting +
       '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
       '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600"' +
       (pending ? " readonly" : "") + '>' + htmlText(pending ? "" : drafts.get(key) || "") + '</textarea>' +
       (pending ? "" : button("photo", icon("paperclip") + "Přiložit fotku")) +
+      (provider === "cloud" ? renderThinkingMode() : "") +
       '<button type="submit" class="pv-primary"' + (pending ? " disabled" : "") + '>Odeslat' + icon("arrow-up") + '</button></form>' +
       '<p class="pv-form-message" role="status" data-error="true">' + htmlText(chatErrors.get(key)?.message || "") + '</p>' +
       '<p class="pv-form-message pv-save-status" role="status"></p>' +
@@ -936,10 +957,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     if (switched) enter(main);
     refreshIcons();
   }
-  function addMessage(question, answer, clearDraft = true, exercise) {
+  function addMessage(question, answer, clearDraft = true, exercise, review) {
     const key = threadKey();
     const messages = conversations.get(key) || [];
-    conversations.set(key, [...messages, {question, answer, exercise}]);
+    conversations.set(key, [...messages, {question, answer, exercise, review}]);
     if (clearDraft) drafts.delete(key);
     renderStudy();
     saveStudyHistory();
@@ -1111,9 +1132,9 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       '</p><h1>' + htmlText(step.title) + '</h1><ol class="pv-step-list">' + steps + '</ol>' + step.content + renderGuideFigure(guideStep) + prompt +
       actions(button("start-ai","Změnit možnosti AI"),button("account-settings","Zpět do nastavení"),button("logout","Odhlásit se"));
   }
-  async function api(path, body) {
+  async function api(path, body, signal) {
     const response = await fetch("./api/" + path,body === undefined ? {cache:"no-store"} : {
-      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body),signal
     });
     const result = await response.json().catch(()=>null);
     if (!response.ok || !result) {
@@ -1415,27 +1436,48 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const topic = currentTopic()?.title || subjects[subject][0];
     drafts.set(key,question);
     saveStudyHistory();
-    const pending = {question,provider};
+    const pending = {question,provider,extra:provider === "cloud" && thinkingMode === "extra",
+      phase:provider === "cloud" && thinkingMode === "extra" ? "draft" : ""};
     pendingMessages.set(key,pending);
     renderStudy();
     const indicator = byId("thread").lastElementChild;
     enter(indicator);
     indicator.scrollIntoView({block:"nearest"});
     try {
-      const {answer} = await requestStudyAnswer(messages,topic,pending.provider,percent=>{
+      let {answer} = pending.extra ? await api("chat",{messages,topic,provider:"cloud"},AbortSignal.timeout(24000)) :
+        await requestStudyAnswer(messages,topic,pending.provider,percent=>{
         if (threadKey() === key) updateDownload(root.querySelector(".pv-compose-dock [role=status]"),percent);
       });
       if (session.account?.name !== identity || pendingMessages.get(key) !== pending) return;
+      let review;
+      if (pending.extra) {
+        review = "incomplete";
+        pending.phase = "review";
+        if (mode === "learn" && threadKey() === key && byId("thread")) {
+          const waiting = byId("thread").querySelector(".pv-waiting");
+          waiting?.setAttribute("data-phase","review");
+          if (waiting) waiting.querySelector("strong").textContent = "Qwen kontroluje odpověď…";
+        }
+        try {
+          const checked = await api("chat",{messages,topic,provider:"cloud",reviewDraft:answer},AbortSignal.timeout(9000));
+          if (typeof checked.answer === "string" && checked.answer.trim()) {
+            answer = checked.answer;
+            review = "done";
+          }
+        } catch { /* Při výpadku nebo vypršení limitu zobrazíme původní odpověď. */ }
+      }
+      if (session.account?.name !== identity || pendingMessages.get(key) !== pending) return;
       pendingMessages.delete(key);
-      if (mode === "learn" && threadKey() === key && byId("composer")) addMessage(question,answer,drafts.get(key) === question);
+      if (mode === "learn" && threadKey() === key && byId("composer")) addMessage(question,answer,drafts.get(key) === question,undefined,review);
       else {
-        conversations.set(key,[...(conversations.get(key) || []),{question,answer}]);
+        conversations.set(key,[...(conversations.get(key) || []),{question,answer,review}]);
         if (drafts.get(key) === question) drafts.delete(key);
         saveStudyHistory();
       }
     } catch (error) {
       if (session.account?.name === identity && pendingMessages.get(key) === pending) chatErrors.set(key,{
-        message:error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message
+        message:error.name === "TimeoutError" ? "Qwen nestihl odpovědět včas. Zprávu můžeš zkusit poslat znovu." :
+          error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message
       });
     } finally {
       if (pendingMessages.get(key) === pending) pendingMessages.delete(key);
@@ -1518,6 +1560,18 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     const target = event.target.closest("button");
     if (!target) return;
     const {view, action} = target.dataset;
+    if (target.dataset.thinking) {
+      thinkingMode = target.dataset.thinking;
+      try { localStorage.setItem("prizma-premysleni",thinkingMode); } catch {}
+      const picker = target.closest(".pv-thinking");
+      picker.dataset.selected = thinkingMode;
+      for (const control of picker.querySelectorAll("button")) {
+        control.setAttribute("aria-pressed",String(control === target));
+      }
+      byId("thinking-detail").textContent = thinkingDescription();
+      sound("tap");
+      return;
+    }
     if (target.id === "pv-sound") {
       preferences.sounds = soundEnabled ? "off" : "on";
       savePreferences();
