@@ -165,7 +165,13 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .topic-card-copy strong { font-family:var(--display); font-size:14px; overflow-wrap:anywhere; line-height:1.3; }
 #prizma-navrh .topic-card-copy small { color:var(--dim); font-size:12px; }
 #prizma-navrh .topic-card-copy small b { color:var(--edge); }
-#prizma-navrh .pv-main[data-state="conversation"] { padding:0; gap:0; grid-template-rows:auto 1fr; align-content:stretch; }
+body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow:hidden; }
+#prizma-navrh .pv-window:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) {
+  height:calc(100dvh - clamp(10px,2vw,24px) * 2); display:grid; grid-template-rows:auto minmax(0,1fr);
+}
+#prizma-navrh .pv-layout:has(.pv-main[data-state="conversation"]) { min-height:0; grid-template-rows:minmax(0,1fr); }
+#prizma-navrh .pv-layout:has(.pv-main[data-state="conversation"]) .pv-side { overflow-y:auto; overscroll-behavior:contain; }
+#prizma-navrh .pv-main[data-state="conversation"] { min-height:0; padding:0; gap:0; grid-template-rows:auto minmax(0,1fr); align-content:stretch; }
 #prizma-navrh .pv-topic-header {
   display:flex; align-items:center; gap:12px; padding:12px clamp(13px,3vw,26px);
   border-bottom:1px solid var(--line); background:var(--bg);
@@ -174,10 +180,11 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-topic-header button { padding:5px 9px; font-size:12px; min-height:34px; white-space:nowrap; }
 #prizma-navrh .pv-conversation {
   width:min(100%,760px); margin-inline:auto; display:flex; flex-direction:column; min-width:0;
-  min-height:max(300px,min(680px,calc(100svh - 180px))); padding-inline:clamp(14px,4vw,34px);
+  min-height:0; padding-inline:clamp(14px,4vw,34px);
 }
 #prizma-navrh .pv-thread {
   display:grid; gap:19px; align-content:start; flex:1; padding:clamp(21px,5vw,47px) 2px 24px;
+  min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
   font-size:15px; line-height:1.68; overflow-wrap:anywhere;
 }
 #prizma-navrh .pv-message-own { justify-self:end; max-width:min(86%,55ch); background:var(--lift); border-radius:19px 19px 5px 19px; padding:9px 14px; white-space:pre-wrap; }
@@ -185,7 +192,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
 #prizma-navrh .pv-note { padding-left:13px; border-left:2px solid var(--line-strong); display:grid; gap:5px; }
 #prizma-navrh .pv-note strong { font-family:var(--display); font-size:16px; }
 #prizma-navrh .pv-note time { font-size:12px; color:var(--dim); }
-#prizma-navrh .pv-compose-dock { position:sticky; bottom:0; padding:10px 0 13px; background:linear-gradient(transparent,var(--bg) 15%); }
+#prizma-navrh .pv-compose-dock { flex:none; padding:10px 0 max(13px,env(safe-area-inset-bottom)); background:var(--bg); }
 #prizma-navrh .pv-composer {
   display:flex; flex-wrap:wrap; gap:5px; border:1px solid var(--line-strong); background:var(--surface); border-radius:20px; padding:8px 10px;
 }
@@ -330,6 +337,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
   #prizma-navrh .topic-grid { grid-template-columns:1fr; }
 }
 @media(max-width:625px) {
+  #prizma-navrh .pv-topic-header { flex-wrap:wrap; gap:6px; padding-block:8px; }
   #prizma-navrh .pv-layout { grid-template-columns:1fr; min-height:auto; }
   #prizma-navrh .pv-side { border-right:0; border-bottom:1px solid var(--line); padding:10px; }
   #prizma-navrh .pv-layout:has(.pv-main[data-state="conversation"]) .pv-side { display:none; }
@@ -942,8 +950,10 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     main.dataset.context = context;
     main.dataset.state = conversationOpen ? "conversation" : mode;
     if (conversationOpen) {
+      const previousScroll = byId("thread")?.scrollTop || 0;
       main.innerHTML = renderConversation(title);
-      if (switched) enter(main.querySelector(".pv-thread"));
+      if (switched) { scrollMessagesToEnd(); enter(byId("thread")); }
+      else byId("thread").scrollTop = previousScroll;
       refreshIcons();
       return;
     }
@@ -972,7 +982,11 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     byId("draft").focus({preventScroll:true});
     const latest = byId("thread").lastElementChild;
     enter(latest);
-    latest?.scrollIntoView({block:"nearest"});
+    scrollMessagesToEnd();
+  }
+  function scrollMessagesToEnd() {
+    const thread = byId("thread");
+    if (thread) thread.scrollTop = thread.scrollHeight;
   }
   function localStudyAnswer(question) {
     const topic = currentTopic();
@@ -1449,9 +1463,9 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     renderStudy();
     const indicator = byId("thread").lastElementChild;
     enter(indicator);
-    indicator.scrollIntoView({block:"nearest"});
+    scrollMessagesToEnd();
     try {
-      let {answer} = pending.extra || image ? await api("chat",{messages,topic,provider:"cloud",image},AbortSignal.timeout(24000)) :
+      let {answer} = pending.provider === "cloud" ? await api("chat",{messages,topic,provider:"cloud",image},AbortSignal.timeout(image ? 55000 : 40000)) :
         await requestStudyAnswer(messages,topic,pending.provider,percent=>{
         if (threadKey() === key) updateDownload(root.querySelector(".pv-compose-dock [role=status]"),percent);
       });
@@ -1492,7 +1506,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
       if (mode === "learn" && threadKey() === key && byId("composer") && !pendingMessages.has(key) && session.account?.name === identity && chatErrors.has(key)) {
         renderStudy();
         byId("draft")?.focus({preventScroll:true});
-        byId("thread")?.lastElementChild?.scrollIntoView({block:"nearest"});
+        scrollMessagesToEnd();
       }
     }
   });
@@ -1801,7 +1815,7 @@ body:has(#prizma-navrh[data-theme="light"]) { background:#edf2f8; }
     }
     renderStudy();
     if (selection.mode || ["practice-next","practice-reset","suggest","edit","save","confirm"].includes(action)) focusAssessment();
-    if (selection.topic !== undefined || action === "subject-chat") byId("main").scrollIntoView({block:"start"});
+    if (selection.topic !== undefined || action === "subject-chat") window.scrollTo(0,0);
     if (action === "back-topics") window.scrollTo(0, topicListScroll);
   });
   mountSlides();
