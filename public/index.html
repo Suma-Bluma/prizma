@@ -540,7 +540,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   try { soundEnabled = localStorage.getItem("prizma-sound") !== "off"; } catch {}
   const frequencyOptions = {medium:"Středně",low:"Málo",high:"Hodně"};
   const preferenceGroups = [
-    {title:"Obsah odpovědí Qwenu",fields:[
+    {title:"Obsah odpovědí cloudové AI",fields:[
       ["charts","Grafy a tabulky",frequencyOptions],
       ["images","Obrázky",frequencyOptions],
       ["emoji","Emoji",frequencyOptions]
@@ -903,11 +903,11 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       '</div><p class="pv-detail" id="pv-thinking-detail">' + thinkingDescription() + '</p></div>';
   }
   function thinkingDescription() {
-    return thinkingMode === "extra" ? "Druhý průchod zkontroluje zadání, fakta a výpočty. Textové kontroly mají vlastní denní limit." : "Přímá odpověď Qwenu.";
+    return thinkingMode === "extra" ? "Druhý průchod zkontroluje zadání, fakta a výpočty. Textové kontroly mají vlastní denní limit." : "Přímá odpověď cloudové AI.";
   }
   function renderPending(pending) {
-    const label = pending.phase === "review" ? "Qwen kontroluje odpověď…" :
-      pending.provider === "cloud" ? "Qwen odpovídá…" : "Připravuji odpověď…";
+    const label = pending.phase === "review" ? "AI kontroluje odpověď…" :
+      pending.provider === "cloud" ? "AI odpovídá…" : "Připravuji odpověď…";
     return waitingCard(label,subject,false,pending.phase);
   }
   const reviewNote = state => state ?
@@ -919,7 +919,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     const accent = root.dataset.theme === "light" ? lightEdges[previewSubject] :
       previewSubject === 2 ? "#cbd5e1" : subjects[previewSubject][1];
     preview.style.setProperty("--preview-accent",accent);
-    preview.innerHTML = waitingCard("Qwen odpovídá…",previewSubject,true);
+    preview.innerHTML = waitingCard("AI odpovídá…",previewSubject,true);
   }
   function renderPersonalization() {
     const option = (value,label,selected) => '<option value="' + value + '"' +
@@ -1067,7 +1067,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   }
   const accessMessage = '<p id="pv-access-message" class="pv-form-message" role="status"></p>';
   const OLLAMA_MODEL = "qwen2.5:3b";
-  const providerLabels = {cloud:"Qwen · Cloudflare",browser:"AI v prohlížeči",ollama:"Místní Ollama",legacy:"Hack Club AI",study:"Studium"};
+  const providerLabels = {cloud:"Gemma 4 · Cloudflare",browser:"AI v prohlížeči",ollama:"Místní Ollama",legacy:"Hack Club AI",study:"Studium"};
   let provider = "", nextAfterLogin = "";
   let browserModule;
   try {
@@ -1088,10 +1088,10 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   function renderAIStart() {
     return '<p class="pv-kicker">Začínáme</p><h1>Jak chceš používat AI?</h1>' +
       '<p class="pv-detail">Pro obě možnosti stačí účet v Prizmě. Placené předplatné jiného chatu se sem nepřenáší a pro Prizmu ho nepotřebuješ.</p>' +
-      '<div class="pv-ai-options"><article><div class="pv-ai-icon" aria-hidden="true">☁</div><h2>Qwen přes Cloudflare</h2>' +
+      '<div class="pv-ai-options"><article><div class="pv-ai-icon" aria-hidden="true">☁</div><h2>Gemma 4 přes Cloudflare</h2>' +
       '<p>Pro mobil i počítač. Vyber ho, když chceš začít hned nebo řešíš delší a složitější úlohy.</p>' +
       '<ul><li>Bez instalace a vlastního API klíče</li><li>Potřebuje internet a má denní limit zpráv</li><li>Text chatu se posílá ke zpracování na Cloudflare</li></ul>' +
-      button("guide-cloud","Nastavit Qwen",true) + '</article><article><div class="pv-ai-icon" aria-hidden="true">▣</div><h2>AI v prohlížeči</h2>' +
+      button("guide-cloud","Nastavit cloudovou AI",true) + '</article><article><div class="pv-ai-icon" aria-hidden="true">▣</div><h2>AI v prohlížeči</h2>' +
       '<p>Zvol ji, když chceš mít zprávy na svém zařízení. Hodí se hlavně na kratší otázky a opakování.</p>' +
       '<ul><li>Součást Prizmy přímo v kartě</li><li>Vyžaduje WebGPU, místo a jednorázové stažení modelu</li><li>Dostupnost závisí na zařízení a prohlížeči</li></ul>' +
       button("guide-browser","Nastavit AI v prohlížeči") + '</article></div>' +
@@ -1101,18 +1101,18 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   function renderAIGuide(isCloud) {
     const steps = isCloud ? [
       "Přihlas se do Prizmy nebo si vytvoř účet. Na druhém zařízení použij stejný účet.",
-      "Zapni Qwen. Prizma pošle zkušební otázku. Při dalším psaní se Cloudflare posílá i několik předchozích zpráv z otevřeného chatu.",
+      "Zapni cloudovou AI. Prizma pošle zkušební otázku. Při dalším psaní se Cloudflare posílá i několik předchozích zpráv z otevřeného chatu.",
       "Otevři téma a napiš třeba „Vysvětli mi zlomky na jednom příkladu“."
     ] : [
       "Otevři Prizmu v běžném aktualizovaném prohlížeči. Tlačítko níže ověří, jestli má zařízení dostupné WebGPU.",
       "Přihlas se a nech stáhnout model (asi 870 MB). První spuštění může trvat několik minut. Vyhraď si aspoň 2 GB volného místa a použij Wi-Fi.",
       "Po ověření otevři téma a napiš otázku. Na dalším zařízení se model připravuje zvlášť."
     ];
-    const status = isCloud && session.cloud === false ? '<p class="pv-form-message" data-error="true">Qwen zatím není v tomto nasazení připojený.</p>' : "";
-    return '<p class="pv-kicker">Návod</p><h1>' + (isCloud ? "Qwen přes Cloudflare" : "AI v prohlížeči") + '</h1>' +
+    const status = isCloud && session.cloud === false ? '<p class="pv-form-message" data-error="true">Cloudová AI zatím není v tomto nasazení připojená.</p>' : "";
+    return '<p class="pv-kicker">Návod</p><h1>' + (isCloud ? "Gemma 4 přes Cloudflare" : "AI v prohlížeči") + '</h1>' +
       '<ol class="pv-ai-steps">' + steps.map(step=>'<li>' + htmlText(step) + '</li>').join("") + '</ol>' + status + accessMessage +
       actions(button(isCloud ? "enable-cloud" : "enable-browser",session.account ?
-        (isCloud ? "Ověřit a zapnout Qwen" : "Ověřit zařízení a stáhnout model") : "Přihlásit se a pokračovat",true),
+        (isCloud ? "Ověřit a zapnout cloudovou AI" : "Ověřit zařízení a stáhnout model") : "Přihlásit se a pokračovat",true),
         session.account ? "" : button("ai-register","Vytvořit účet"),button("start-ai","Zpět k výběru"));
   }
   function subjectInstruction(name) {
@@ -1213,7 +1213,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
         const local = await loadBrowserModule();
         return await local.browserChat(messages,topic,onProgress,subjectInstruction(subjectName));
       } catch {
-        throw new Error("Místní AI nedokončila odpověď. Zkus kratší dotaz nebo přepni na Qwen.");
+        throw new Error("Místní AI nedokončila odpověď. Zkus kratší dotaz nebo přepni na cloudovou AI.");
       }
     }
     return api("chat",{messages,topic,provider:selectedProvider,subject:subjectName});
@@ -1520,7 +1520,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
         if (mode === "learn" && threadKey() === key && byId("thread")) {
           const waiting = byId("thread").querySelector(".pv-waiting");
           waiting?.setAttribute("data-phase","review");
-          if (waiting) waiting.querySelector("strong").textContent = "Qwen kontroluje odpověď…";
+          if (waiting) waiting.querySelector("strong").textContent = "AI kontroluje odpověď…";
         }
         try {
           const checked = await api("chat",{messages,topic,subject:subjectName,provider:"cloud",reviewDraft:answer,image},AbortSignal.timeout(9000));
@@ -1541,7 +1541,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       }
     } catch (error) {
       if (session.account?.name === identity && pendingMessages.get(key) === pending) chatErrors.set(key,{
-        message:error.name === "TimeoutError" ? "Qwen nestihl odpovědět včas. Zprávu můžeš zkusit poslat znovu." :
+        message:error.name === "TimeoutError" ? "AI nestihla odpovědět včas. Zprávu můžeš zkusit poslat znovu." :
           error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message
       });
     } finally {
@@ -1629,12 +1629,12 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     target.disabled = true;
     try {
       const messages = [{role:"user",content:"Kolik je 2 plus 2? Odpověz číslem."}];
-      setAccessMessage(cloud ? "Ověřuji odpověď Qwenu…" : "Kontroluji podporu WebGPU…");
+      setAccessMessage(cloud ? "Ověřuji odpověď cloudové AI…" : "Kontroluji podporu WebGPU…");
       if (cloud) await api("chat",{provider:"cloud",messages,topic:"Ověření připojení"});
       else {
         const local = await loadBrowserModule();
         if (!await local.checkDevice()) {
-          setAccessMessage("Zařízení nemá dostupné WebGPU. Vyber Qwen přes Cloudflare.",true);
+          setAccessMessage("Zařízení nemá dostupné WebGPU. Vyber cloudovou AI.",true);
           return;
         }
         setAccessMessage("Stahuji místní model. Tuto kartu nech otevřenou.");
@@ -1646,8 +1646,8 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     } catch (error) {
       if (target.isConnected) setAccessMessage(cloud && error.status ? error.message :
         cloud ? "Spojení se serverem se nepodařilo." :
-          error.message === "Příprava modelu se zastavila." ? "Stahování nebo načítání se zastavilo. Zkus ověření znovu nebo vyber Qwen." :
-          "Místní model se nepodařilo připravit. Zkontroluj připojení, volné místo a zkus to znovu nebo vyber Qwen.",true);
+          error.message === "Příprava modelu se zastavila." ? "Stahování nebo načítání se zastavilo. Zkus ověření znovu nebo vyber cloudovou AI." :
+          "Místní model se nepodařilo připravit. Zkontroluj připojení, volné místo a zkus to znovu nebo vyber cloudovou AI.",true);
     } finally { target.disabled = false; }
   }
   root.addEventListener("click", async event => {

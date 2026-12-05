@@ -3,7 +3,7 @@ const SESSION_SECONDS = 14 * 24 * 60 * 60;
 const PROVIDER = "https://ai.hackclub.com/proxy/v1/";
 const PRIMARY_MODEL = "qwen/qwen3-32b";
 const BACKUP_MODEL = "google/gemini-2.5-flash-lite";
-const CLOUDFLARE_MODEL = "@cf/qwen/qwen2.5-coder-32b-instruct";
+const CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const unb64 = value => Uint8Array.from(atob(value), character => character.charCodeAt(0));
@@ -155,17 +155,17 @@ async function keyConnection(env, account, body) {
 }
 
 async function cloudChat(env, account, messages, reviewDraft, image) {
-  if (!env.PRIZMA_AI) return failure("Qwen na Cloudflare zatím není připojený. Zkus AI v prohlížeči.",503);
+  if (!env.PRIZMA_AI) return failure("AI na Cloudflare zatím není připojená. Zkus AI v prohlížeči.",503);
   const untilMidnight = 86400 - now() % 86400;
   const bucket = image ? "photo" : reviewDraft ? "review" : "text";
   const [perAccount, shared] = {photo:[3,4],review:[10,12],text:[24,30]}[bucket];
   if (!await checkLimit(env,"qwen-v2:"+bucket+":account:"+account.id,perAccount,untilMidnight)) {
     if (image) return failure("Dnešní limit fotek pro tento účet je vyčerpaný. Textový chat můžeš dál používat.",429);
-    return failure("Vyčerpal jsi denní počet zpráv pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
+    return failure("Vyčerpal jsi denní počet zpráv pro cloudovou AI. Můžeš přepnout na AI v prohlížeči.",429);
   }
   if (!await checkLimit(env,"qwen-v2:"+bucket+":total",shared,untilMidnight)) {
     if (image) return failure("Prizma vyčerpala dnešní limit fotek. Zkus textový chat.",429);
-    return failure("Prizma vyčerpala dnešní limit pro Qwen. Můžeš přepnout na AI v prohlížeči.",429);
+    return failure("Prizma vyčerpala dnešní limit pro cloudovou AI. Můžeš přepnout na AI v prohlížeči.",429);
   }
   const recent = messages.slice(1).slice(-3).map(({role,content},index,items)=>
     ({role,content:index === items.length-1 ? content : content.slice(0,450)}));
@@ -185,10 +185,9 @@ async function cloudChat(env, account, messages, reviewDraft, image) {
     ];
   }
   try {
-    const model = image ? "@cf/qwen/qwen3.8-27b" : CLOUDFLARE_MODEL;
-    const run = (tokens,temperature) => env.PRIZMA_AI.run(model,{
+    const run = (model, tokens, temperature) => env.PRIZMA_AI.run(model,{
       messages:input,max_tokens:tokens,temperature,
-      ...(image ? {chat_template_kwargs:{enable_thinking:false}} : {})
+      ...(model.startsWith("@cf/qwen/") && image ? {chat_template_kwargs:{enable_thinking:false}} : {})
     });
     const visibleAnswer = result => {
       for (const content of [result?.choices?.[0]?.message?.content,result?.response]) {
@@ -197,27 +196,34 @@ async function cloudChat(env, account, messages, reviewDraft, image) {
       }
       return "";
     };
-    const result = await run(600,reviewDraft ? 0.1 : 0.35);
-    let answer = visibleAnswer(result);
+    let result;
+    try {
+      result = await run(CLOUDFLARE_MODEL,600,reviewDraft ? 0.1 : 0.35);
+    } catch (error) {
+      if (reviewDraft || /quota|limit|3036|429|safety|content.?filter|moderation/i.test(String(error.message))) throw error;
+      console.warn("Prizma AI · Gemma",error.name);
+    }
+    const blocked = ["content_filter","safety"].includes(result?.choices?.[0]?.finish_reason);
+    let answer = blocked ? "" : visibleAnswer(result);
     if (reviewDraft) {
       if (answer === "OK") return json({answer:reviewDraft});
       const correction = answer.match(/^OPRAVA:\s*([\s\S]+)$/i)?.[1]?.trim();
       if (correction && result?.choices?.[0]?.finish_reason !== "length") return json({answer:correction});
-      return failure("Qwen kontrolu nedokončil.",502);
+      return failure("AI kontrolu nedokončila.",502);
     }
-    if (!answer && result?.choices?.[0]?.finish_reason !== "content_filter" &&
-        await checkLimit(env,"qwen-retry:"+bucket, image ? 1 : 5,untilMidnight)) {
-      answer = visibleAnswer(await run(850,0.2));
+    if (!answer && !blocked && await checkLimit(env,"qwen-retry:"+bucket,image ? 1 : 5,untilMidnight)) {
+      const fallbackResult = await run(image ? "@cf/qwen/qwen3.8-27b" : "@cf/qwen/qwen2.5-coder-32b-instruct",850,0.2);
+      if (!["content_filter","safety"].includes(fallbackResult?.choices?.[0]?.finish_reason)) answer = visibleAnswer(fallbackResult);
     }
     return answer ? json({answer}) :
-      failure("Qwen neposlal čitelnou odpověď. Zpráva zůstala v chatu a můžeš ji odeslat znovu.",502);
+      failure("AI neposlala čitelnou odpověď. Zpráva zůstala v chatu a můžeš ji odeslat znovu.",502);
   } catch (error) {
     const code = String(error.message).match(/\b3\d{3}\b/)?.[0];
     console.warn("Prizma AI · Cloudflare",error.name,code);
     if (/quota|limit|3036|429/i.test(String(error.message))) {
       return failure("Cloudflare hlásí vyčerpanou kvótu. Můžeš přepnout na AI v prohlížeči.",429);
     }
-    return failure("Qwen teď neodpověděl. Rozepsaná zpráva zůstala v chatu.",502);
+    return failure("AI teď neodpověděla. Rozepsaná zpráva zůstala v chatu.",502);
   }
 }
 
