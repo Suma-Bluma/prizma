@@ -44,7 +44,7 @@ async function loadEngine(onProgress) {
   } finally { clearTimeout(deadline); }
 }
 
-export async function browserChat(messages, topic, onProgress = () => {}) {
+export async function browserChat(messages, topic, onProgress = () => {}, scope = "") {
   enginePromise ||= loadEngine(onProgress).catch(error => {
     stopBrowserAI();
     throw error;
@@ -53,7 +53,7 @@ export async function browserChat(messages, topic, onProgress = () => {}) {
   const latest = messages.at(-1);
   const history = messages.slice(-3,-1).map(({role,content})=>({role,content:content.slice(0,320)}));
   const result = await engine.chat.completions.create({
-    messages:[{role:"system",content:"Pomáháš žákovi 9. třídy. Odpovídej česky, krátce a vysvětluj postup. Téma: " + topic.slice(0,120)},
+    messages:[{role:"system",content:scope + "Pomáháš žákovi 9. třídy. Odpovídej česky, krátce a vysvětluj postup. Téma: " + topic.slice(0,120)},
       ...history,{role:"user",content:latest.content}],
     max_tokens:350,temperature:0.35
   });

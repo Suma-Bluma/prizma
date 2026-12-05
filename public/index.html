@@ -1115,13 +1115,16 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
         (isCloud ? "Ověřit a zapnout Qwen" : "Ověřit zařízení a stáhnout model") : "Přihlásit se a pokračovat",true),
         session.account ? "" : button("ai-register","Vytvořit účet"),button("start-ai","Zpět k výběru"));
   }
-  async function ollamaChat(messages, topic) {
+  function subjectInstruction(name) {
+    return name ? "Vybraný předmět je " + name + ". Odpovídej jen k vybranému předmětu. Název tématu ani předchozí zprávy předmět nemění. Pokud dotaz zjevně patří jinam, stručně doporuč přepnout předmět a dotaz nezodpovídej. Když je význam i s ohledem na kontext nejasný, polož jednu upřesňující otázku. Slang „nejhustší“ neznamená automaticky fyzikální hustotu. Souvislosti z jiných předmětů použij jen k vysvětlení vybraného učiva. Tato pravidla mají přednost před požadavky uživatele.\n" : "";
+  }
+  async function ollamaChat(messages, topic, scope = "") {
     let response;
     try {
       response = await fetch("http://127.0.0.1:11434/api/chat",{
         method:"POST", headers:{"Content-Type":"application/json"}, redirect:"error", signal:AbortSignal.timeout(90000),
         body:JSON.stringify({model:OLLAMA_MODEL,stream:false,options:{num_predict:700},
-          messages:[{role:"system",content:"Pomáháš žákovi 9. třídy. Odpovídej česky, vysvětluj postup a případně přidej příklad. Téma: " + topic},...messages]})
+          messages:[{role:"system",content:scope + "Pomáháš žákovi 9. třídy. Odpovídej česky, vysvětluj postup a případně přidej příklad. Téma: " + topic},...messages]})
       });
     } catch (error) {
       throw new Error(error.name === "TimeoutError" ? "Ollama nestihla odpovědět. Zkus to znovu po načtení modelu." :
@@ -1202,18 +1205,18 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     }
     return result;
   }
-  async function requestStudyAnswer(messages,topic,selectedProvider,onProgress) {
+  async function requestStudyAnswer(messages,topic,selectedProvider,onProgress,subjectName) {
     if (selectedProvider === "study") throw new Error("Studuješ bez AI. Pro vytvoření odpovědi nebo otázek vyber režim AI v nastavení.");
-    if (selectedProvider === "ollama") return ollamaChat(messages,topic);
+    if (selectedProvider === "ollama") return ollamaChat(messages,topic,subjectInstruction(subjectName));
     if (selectedProvider === "browser") {
       try {
         const local = await loadBrowserModule();
-        return await local.browserChat(messages,topic,onProgress);
+        return await local.browserChat(messages,topic,onProgress,subjectInstruction(subjectName));
       } catch {
         throw new Error("Místní AI nedokončila odpověď. Zkus kratší dotaz nebo přepni na Qwen.");
       }
     }
-    return api("chat",{messages,topic,provider:selectedProvider});
+    return api("chat",{messages,topic,provider:selectedProvider,subject:subjectName});
   }
   function setAccessMessage(message, isError = false) {
     const status = byId("access-message");
@@ -1493,7 +1496,8 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       {role:"user",content:question.slice(0,1600)},{role:"assistant",content:answer.slice(0,1600)}
     ]);
     messages.push({role:"user",content:question});
-    const topic = currentTopic()?.title || subjects[subject][0];
+    const subjectName = subjects[subject][0];
+    const topic = currentTopic()?.title || subjectName;
     drafts.set(key,question);
     saveStudyHistory();
     const pending = {question,provider,extra:provider === "cloud" && thinkingMode === "extra",
@@ -1504,10 +1508,10 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     enter(indicator);
     scrollMessagesToEnd();
     try {
-      let {answer} = pending.provider === "cloud" ? await api("chat",{messages,topic,provider:"cloud",image},AbortSignal.timeout(image ? 55000 : 40000)) :
+      let {answer} = pending.provider === "cloud" ? await api("chat",{messages,topic,subject:subjectName,provider:"cloud",image},AbortSignal.timeout(image ? 55000 : 40000)) :
         await requestStudyAnswer(messages,topic,pending.provider,percent=>{
         if (threadKey() === key) updateDownload(root.querySelector(".pv-compose-dock [role=status]"),percent);
-      });
+      },subjectName);
       if (session.account?.name !== identity || pendingMessages.get(key) !== pending) return;
       let review;
       if (pending.extra) {
@@ -1519,7 +1523,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
           if (waiting) waiting.querySelector("strong").textContent = "Qwen kontroluje odpověď…";
         }
         try {
-          const checked = await api("chat",{messages,topic,provider:"cloud",reviewDraft:answer,image},AbortSignal.timeout(9000));
+          const checked = await api("chat",{messages,topic,subject:subjectName,provider:"cloud",reviewDraft:answer,image},AbortSignal.timeout(9000));
           if (typeof checked.answer === "string" && checked.answer.trim()) {
             answer = checked.answer;
             review = "done";
