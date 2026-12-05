@@ -691,7 +691,13 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     }
     setTimeout(()=>layer.remove(),850);
   }
-  const questions = () => currentTopic() ? topicQuestions.get(threadKey()) || [] : window.prizmaQuestions[subject];
+  const questions = () => {
+    const topic = currentTopic();
+    if (!topic) return window.prizmaQuestions[subject];
+    return topicQuestions.get(threadKey()) ||
+      (subject === 0 && /^(?:velk[ae] a mal[ae] pismena|mal[ae] a velk[ae] pismena|velk[ae] pismena|psani (?:velkych a malych|velkych) pismen)$/.test(normalized(topic.title)) ?
+        window.prizmaCapitalQuestions : []);
+  };
   function practiceRun() {
     const key = threadKey();
     if (!practiceRuns.has(key)) practiceRuns.set(key,{index:0,correct:new Set(),missed:new Set(),format:"A/B/C/D"});
@@ -809,6 +815,28 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       (last ? '<p>Poslední výsledek <strong>' + last.score + ' %</strong></p>' : '') +
       actions(button("suggest","Sestavit test podle znalostí",true)));
   }
+  function parseAssessmentQuestions(answer) {
+    const start = answer.indexOf("[");
+    const end = answer.lastIndexOf("]");
+    if (start < 0 || end <= start) return [];
+    let rows;
+    try { rows = JSON.parse(answer.slice(start,end+1)); }
+    catch { return []; }
+    if (!Array.isArray(rows)) return [];
+    const line = value => typeof value === "string" && value.trim() && value.length <= 280;
+    const seen = new Set();
+    return rows.filter(row=>{
+      if (!Array.isArray(row) || row.length !== 5 || ![row[0],row[1],row[3],row[4]].every(line) ||
+          !Array.isArray(row[2]) || row[2].length !== 3 || !row[2].every(line) ||
+          new Set([row[1],...row[2]].map(text=>text.trim().normalize("NFC"))).size !== 4 ||
+          row[1].trim().length > 160) return false;
+      const title = normalized(row[0]);
+      if (seen.has(title)) return false;
+      seen.add(title);
+      return true;
+    }).slice(0,3).map(([prompt,answer,wrong,detail,hint])=>
+      [prompt.trim(),answer.trim(),wrong.map(text=>text.trim()),detail.trim(),hint.trim()]);
+  }
   async function prepareQuestions() {
     const topic = currentTopic();
     if (!topic || assessmentRequest) return false;
@@ -819,26 +847,27 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     renderStudy();
     try {
       const prompt = "Připrav přesně tři různé otázky pro žáka 9. třídy. Každá se musí přímo týkat tématu uvedeného níže. " +
-        'Vrať pouze JSON bez kódového bloku: pole tří polí ve formátu ["otázka","správná krátká odpověď",["chybná 1","chybná 2","chybná 3"],"krátké vysvětlení","krátká nápověda"]. ' +
+        'Vrať pouze JSON bez kódového bloku: pole tří polí ve formátu ["otázka","správná krátká odpověď",["chybná 1","chybná 2","chybná 3"],"krátké vysvětlení","krátká nápověda"]. Každá otázka má jednu správnou odpověď a tři různé nesprávné možnosti. Piš stručně. ' +
         "Předmět: " + subjects[subject][0] + ". Téma: " + topic.title;
       const goals = topicGoals(topic);
       const guidance = goals.length ? " Zaměř otázky na tyto studijní cíle: " + goals.join(" ") : "";
-      const {answer} = await requestStudyAnswer([{role:"user",content:prompt+guidance}],topic.title,provider,undefined,subjects[subject][0]);
-      if (assessmentRequest !== request || threadKey() !== key || currentTopic()?.title !== topic.title) return false;
-      const rows = JSON.parse(answer.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,""));
-      const line = value => typeof value === "string" && value.trim() && value.length <= 280;
-      if (!Array.isArray(rows) || rows.length < 3 || rows.length > 4 || !rows.every(row =>
-        Array.isArray(row) && row.length === 5 && [row[0],row[1],row[3],row[4]].every(line) &&
-        Array.isArray(row[2]) && row[2].length === 3 && row[2].every(line) &&
-        new Set([row[1],...row[2]].map(text=>text.trim())).size === 4)) {
-        throw new Error("AI neposlala úplnou sadu otázek. Zkus sestavení znovu.");
+      const subjectName = subjects[subject][0];
+      const isCurrent = () => assessmentRequest === request && threadKey() === key && currentTopic() === topic;
+      let rows = [];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const correction = attempt ? " Předchozí výstup byl neúplný. Pošli krátké, úplné pole JSON se třemi otázkami." : "";
+        const {answer} = await requestStudyAnswer([{role:"user",content:prompt+guidance+correction}],topic.title,provider,undefined,subjectName);
+        if (!isCurrent()) return false;
+        rows = parseAssessmentQuestions(answer);
+        if (rows.length === 3) break;
       }
+      if (rows.length !== 3) throw new Error("AI ani napodruhé nesestavila tři platné otázky. Zkus to později.");
       topicQuestions.set(key,rows);
       practiceRuns.delete(key);
       return true;
     } catch (error) {
       if (assessmentRequest === request && threadKey() === key) assessmentError =
-        error instanceof SyntaxError ? "AI neposlala čitelné otázky. Zkus sestavení znovu." : error.message;
+        error.message;
       return false;
     } finally {
       if (assessmentRequest === request) {
@@ -1918,6 +1947,8 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     }
     if (selection.assessmentTopic !== undefined) {
       selectedTopic = Number(selection.assessmentTopic);
+      test = "idle";
+      exam = undefined;
       assessmentError = "";
       renderStudy();
       focusAssessment();
@@ -1982,7 +2013,8 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     if (action === "practice-reset") Object.assign(practiceRun(),{index:0,correct:new Set(),choice:"",message:"",solved:false});
     if (action === "suggest" || action === "prepare-practice") {
       const expectedMode = mode;
-      if (!questions().length && (!await prepareQuestions() || mode !== expectedMode)) return;
+      const expectedKey = threadKey();
+      if (!questions().length && (!await prepareQuestions() || mode !== expectedMode || threadKey() !== expectedKey)) return;
       if (action === "prepare-practice") { renderStudy(); focusAssessment(); return; }
       format = practiceRun().missed.size ? practiceRun().format : "A/B/C/D";
       test = "proposal";

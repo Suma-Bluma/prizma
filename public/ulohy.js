@@ -55,3 +55,11 @@ window.prizmaQuestions = [
     ["Doplň správný člen před apple. I ate … apple.", "an", ["a", "any", "some"], "Neurčitý člen an se používá před samohláskovou výslovností.", "Apple začíná samohláskovou výslovností."]
   ]
 ];
+
+window.prizmaCapitalQuestions = [
+  ["Doplň správný tvar názvu města. „Zítra pojedeme do ___.“","Brna",["brna","BRNa","brnA"],"Brno je vlastní jméno města. Velké písmeno zůstává i při skloňování.","Jde o název města."],
+  ["Doplň první slovo ve větě. „___ jsem zapomněl klíče.“","Včera",["včera","vČera","včerA"],"První slovo věty začíná velkým písmenem.","Podívej se, kde věta začíná."],
+  ["Doplň správně název dne. „Uvidíme se v ___.“","pondělí",["Pondělí","ponděLí","ponděLÍ"],"Názvy dnů v týdnu se uprostřed věty píšou s malým písmenem.","Jde o běžný název dne v týdnu."],
+  ["Doplň oficiální název státu. „Bydlí v ___.“","České republice",["české republice","České Republice","české Republice"],"V názvu Česká republika píšeme velké písmeno u slova Česká.","Zvaž, kde název státu začíná."],
+  ["Doplň správný tvar názvu řeky. „Loď plula po ___.“","Vltavě",["vltavě","vlTavě","vltavĚ"],"Vltava je vlastní jméno řeky.","Odpověď označuje jednu konkrétní řeku."]
+];
