@@ -1,7 +1,7 @@
-const CACHE = "prizma-v25";
+const CACHE = "prizma-v26";
 const FILES = ["./", "./index.html", "./ilustrace.js", "./manifest.webmanifest", "./ikona-192.png", "./ikona-512.png",
   "./navod-prihlaseni.jpg", "./navod-vytvoreni.jpg", "./navod-overeni.jpg", "./studium.css", "./ulohy.js", "./ai-prohlizec.js", "./ai-vlakno.js",
-  "./cekani.css", "./cekani.js", "./matiklub.svg", "./zapis.css", "./zapis.js"];
+  "./osnovy.js", "./cekani.css", "./cekani.js", "./matiklub.svg", "./zapis.css", "./zapis.js"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));

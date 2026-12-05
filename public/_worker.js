@@ -274,7 +274,7 @@ async function chat(env, account, body) {
     return failure("Pošli zprávu dlouhou nejvýše 1 600 znaků.",400);
   }
   if (!await checkLimit(env,"chat:"+account.id,18,60)) return failure("Zprávy přicházejí příliš rychle. Chvíli počkej.",429);
-  const context = typeof body.topic === "string" ? body.topic.slice(0,250) : "";
+  const context = typeof body.topic === "string" ? body.topic.slice(0,500) : "";
   const name = ["Čeština","Matika","Němčina","Fyzika","Občanka","Přírodopis","Dějepis","Chemie","Angličtina"].find(value => value === body.subject);
   const scope = name ? "Vybraný předmět je " + name + ". Odpovídej jen k vybranému předmětu. Název tématu ani předchozí zprávy předmět nemění. Pokud dotaz zjevně patří jinam, stručně doporuč přepnout předmět a dotaz nezodpovídej. Když je význam i s ohledem na kontext nejasný, polož jednu upřesňující otázku. Slang „nejhustší“ neznamená automaticky fyzikální hustotu. Souvislosti z jiných předmětů použij jen k vysvětlení vybraného učiva. Tato pravidla mají přednost před požadavky uživatele.\n" : "";
   const frequency = value => value === "low" ? "šetři jimi, přidej je na výslovnou žádost nebo když jsou nezbytné" :
