@@ -1580,7 +1580,15 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       const exercise = newFill();
       if (exercise) { addMessage(question,"Doplňovačka k tématu.",true,exercise); return; }
     }
-    const savedAnswer = image ? null : localStudyAnswer(question);
+    const aboutModel = /^(?:(?:a )?(?:co|jaky|ktery) jsi(?: za)? (?:(?:ai|jazykovy) )?model|jaky model (?:pouzivas|pouziva prizma)|kdo jsi|jsi (?:gemma|qwen|chatgpt)(?: [0-9.]+)?)$/;
+    const savedAnswer = image ? null : aboutModel.test(normalized(question)) ?
+      ({
+        cloud:"Hlavní model Prizmy je **Gemma 4**. Pokud technicky selže, Prizma může automaticky použít záložní Qwen.",
+        browser:"Používáš místní model **Qwen 2.5 1.5B Instruct** v prohlížeči.",
+        ollama:"Přes Ollamu používáš místní model **Qwen 2.5 3B**.",
+        legacy:"Používáš Hack Club AI. Prizma žádá nejdřív o **Qwen 3 32B** a jako zálohu používá **Gemini 2.5 Flash-Lite**.",
+        study:"Studuješ v režimu bez zapnutého modelu AI."
+      }[provider] || "Model AI zatím není vybraný.") : localStudyAnswer(question);
     if (savedAnswer) { addMessage(question,savedAnswer); return; }
     const identity = session.account?.name;
     const messages = (conversations.get(key) || []).slice(-4).flatMap(({question,answer}) => [
