@@ -538,8 +538,10 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
   function saveStudyHistory() {
     if (!session.account) return;
     try {
+      const recoverableDrafts = new Map([...pendingMessages].map(([key,{question}])=>[key,question]));
+      for (const [key,value] of drafts) recoverableDrafts.set(key,value);
       localStorage.setItem(historyStorageKey(),JSON.stringify({
-        conversations:[...conversations],drafts:[...drafts],results:[...testResults]
+        conversations:[...conversations],drafts:[...recoverableDrafts],results:[...testResults]
       }));
     } catch {
       if (mode === "learn") {
@@ -1044,8 +1046,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       messages.map(({question, answer, exercise,review},index) => '<p class="pv-message-own">' + htmlText(question) + '</p>' +
         (exercise ? renderFill(exercise,index) : '<div class="pv-message-reply pv-rich">' + window.prizmaRich(answer) + reviewNote(review) + '</div>')).join("") + waiting +
       '</div><div class="pv-compose-dock"><form class="pv-composer" id="pv-composer">' +
-      '<textarea id="pv-draft" aria-label="Zpráva" placeholder="Napiš zprávu…" rows="1" maxlength="1600"' +
-      (pending ? " readonly" : "") + '>' + htmlText(pending ? "" : drafts.get(key) || "") + '</textarea>' +
+      '<textarea id="pv-draft" aria-label="Zpráva" placeholder="' + (pending ? "Můžeš psát další zprávu…" : "Napiš zprávu…") + '" rows="1" maxlength="1600">' + htmlText(drafts.get(key) || "") + '</textarea>' +
       (pending ? "" : provider === "cloud" ?
         '<input type="file" id="pv-photo-file" accept="image/*" hidden>' +
         button("photo", icon("paperclip") + "Přiložit fotku") +
@@ -1053,6 +1054,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       (provider === "cloud" ? renderThinkingMode() : "") +
       '<button type="submit" class="pv-primary"' + (pending ? " disabled" : "") + '>Odeslat' + icon("arrow-up") + '</button></form>' +
       '<p class="pv-form-message" role="status" data-error="true">' + htmlText(chatErrors.get(key)?.message || "") + '</p>' +
+      (chatErrors.get(key)?.failedQuestion ? '<p class="pv-detail">Zpráva bez odpovědi: ' + htmlText(chatErrors.get(key).failedQuestion) + '</p>' : "") +
       '<p class="pv-form-message pv-save-status" role="status"></p>' +
       (chatErrors.get(key) ? actions(button("start-ai","Změnit možnosti AI"),'<button type="button" data-mode="practice">Pokračovat procvičováním</button>') : "") +
       '</div></section>';
@@ -1076,10 +1078,16 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     main.dataset.state = conversationOpen ? "conversation" : mode;
     if (conversationOpen) {
       const previousScroll = byId("thread")?.scrollTop || 0;
+      const draft = byId("draft");
+      const selection = !switched && draft && document.activeElement === draft ? [draft.selectionStart,draft.selectionEnd,draft.selectionDirection] : null;
       main.innerHTML = renderConversation(title,!switched && byId("study-goals")?.open);
       window.prizmaLoadImages(byId("thread"));
       if (switched) { scrollMessagesToEnd(); enter(byId("thread")); }
       else byId("thread").scrollTop = previousScroll;
+      if (selection) {
+        byId("draft").focus({preventScroll:true});
+        byId("draft").setSelectionRange(...selection);
+      }
       refreshIcons();
       return;
     }
@@ -1098,14 +1106,14 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     if (switched) enter(main);
     refreshIcons();
   }
-  function addMessage(question, answer, clearDraft = true, exercise, review) {
+  function addMessage(question, answer, clearDraft = true, exercise, review, focusDraft = true) {
     const key = threadKey();
     const messages = conversations.get(key) || [];
     conversations.set(key, [...messages, {question, answer, exercise, review}]);
     if (clearDraft) drafts.delete(key);
     renderStudy();
     saveStudyHistory();
-    byId("draft").focus({preventScroll:true});
+    if (focusDraft) byId("draft").focus({preventScroll:true});
     const latest = byId("thread").lastElementChild;
     enter(latest);
     scrollMessagesToEnd();
@@ -1599,12 +1607,14 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
     const selected = currentTopic();
     const goals = topicGoals(selected);
     const topic = (selected?.title || subjectName) + (goals.length ? " · Studijní cíle: " + goals.join(" ") : "");
-    drafts.set(key,question);
-    saveStudyHistory();
+    const focusDraft = byId("draft") === document.activeElement || form.contains(document.activeElement);
+    drafts.delete(key);
     const pending = {question,provider,extra:provider === "cloud" && thinkingMode === "extra",
       phase:provider === "cloud" && thinkingMode === "extra" ? "draft" : ""};
     pendingMessages.set(key,pending);
+    saveStudyHistory();
     renderStudy();
+    if (focusDraft) byId("draft").focus({preventScroll:true});
     const indicator = byId("thread").lastElementChild;
     enter(indicator);
     scrollMessagesToEnd();
@@ -1634,22 +1644,26 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       if (session.account?.name !== identity || pendingMessages.get(key) !== pending) return;
       pendingMessages.delete(key);
       if (image) photoAttachments.delete(key);
-      if (mode === "learn" && threadKey() === key && byId("composer")) addMessage(question,answer,drafts.get(key) === question,undefined,review);
+      if (mode === "learn" && threadKey() === key && byId("composer")) addMessage(question,answer,false,undefined,review,false);
       else {
         conversations.set(key,[...(conversations.get(key) || []),{question,answer,review}]);
-        if (drafts.get(key) === question) drafts.delete(key);
         saveStudyHistory();
       }
     } catch (error) {
-      if (session.account?.name === identity && pendingMessages.get(key) === pending) chatErrors.set(key,{
-        message:error.name === "TimeoutError" ? "AI nestihla odpovědět včas. Zprávu můžeš zkusit poslat znovu." :
-          error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message
-      });
+      if (session.account?.name === identity && pendingMessages.get(key) === pending) {
+        const hasDraft = Boolean(drafts.get(key)?.trim());
+        if (!hasDraft) drafts.set(key,question);
+        saveStudyHistory();
+        chatErrors.set(key,{
+          failedQuestion:hasDraft ? question : "",
+          message:error.name === "TimeoutError" ? "AI nestihla odpovědět včas. Zprávu můžeš zkusit poslat znovu." :
+            error.message === "Failed to fetch" ? "Zkontroluj připojení k internetu." : error.message
+        });
+      }
     } finally {
       if (pendingMessages.get(key) === pending) pendingMessages.delete(key);
       if (mode === "learn" && threadKey() === key && byId("composer") && !pendingMessages.has(key) && session.account?.name === identity && chatErrors.has(key)) {
         renderStudy();
-        byId("draft")?.focus({preventScroll:true});
         scrollMessagesToEnd();
       }
     }
@@ -1660,7 +1674,7 @@ body:has(#pv-study:not([hidden]) .pv-main[data-state="conversation"]) { overflow
       closeTopicMenu(true);
       return;
     }
-    if (event.target.id === "pv-draft" && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    if (event.target.id === "pv-draft" && event.key === "Enter" && !event.shiftKey && !event.isComposing && !pendingMessages.has(threadKey())) {
       event.preventDefault();
       byId("composer").requestSubmit();
       return;
