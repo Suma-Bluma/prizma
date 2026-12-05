@@ -1,7 +1,7 @@
 // Každý předmět má dvě fáze kresby. Obě jsou dekorativní a běží jen při čekání.
 (() => {
   const motifs = [
-    ['Písmena a věty','<path d="m18 39 9-23 9 23m-15-7h12m7 7V26m0 7c1-8 9-10 9-1 0 7-6 10-9 5"/>','<path d="M17 23h29M17 31h22M17 39h12m9 0 3 3 7-8"/>'],
+    ['','<path d="m18 39 9-23 9 23m-15-7h12m7 7V26m0 7c1-8 9-10 9-1 0 7-6 10-9 5"/>','<path d="M17 23h29M17 31h22M17 39h12m9 0 3 3 7-8"/>'],
     ['Zlomky a graf','<path d="M24 24h7m-3-7v7m-7 6h22m-17 7c4-5 9 1 4 5l-4 4h7m4-22h5"/>','<path d="M19 18v26h29M22 39l7-9 7 3 10-12"/><circle cx="46" cy="21" r="2"/>'],
     ['Německá slovíčka','<path d="M17 21h30v20H32l-7 6v-6h-8z"/><path d="m24 35 5-9 5 9m-8-3h6m7-5v7"/>','<path d="M20 24h25v18H34l-6 5v-5h-8zM27 29h11m-11 5h8"/><circle cx="40" cy="34" r="1"/>'],
     ['Dráha a vlnění','<ellipse cx="32" cy="32" rx="18" ry="8" transform="rotate(-27 32 32)"/><circle cx="32" cy="32" r="4"/><circle cx="45" cy="23" r="2"/>','<path d="M13 33h38M14 33q4 0 7-8t7 0 8 15 7-7 7 0"/>'],
